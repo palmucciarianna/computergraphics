@@ -1,0 +1,3294 @@
+{
+  "version": "2026.11.27",
+  "modules": [
+    {
+      "id": "quaderno-generale",
+      "badge": "Quaderno Completo",
+      "badgeColor": "cyan",
+      "title": "Quaderno Completo di Studio",
+      "subtitle": "Capitoli 5, 8, 9, 10 e 10.2: Geometric Stage, Curve & Hermite, Clipping, Raster, Appendice & Formulario.",
+      "note": "Materiale raccolto: capitoli 5, 8, 9, 10 e 10.2. Le domande 1–4 del vecchio quiz dagli screenshot non erano presenti negli screenshot recuperati (conservate 5–30). La batteria raster è esplicitamente indicata come ricostruita per completare il ripasso.",
+      "relatedPdf": "pipeline rendering grafico/sottosistema geometrico/Rendering_Pipeline_Sottosistema_Geometrico.pdf",
+      "sections": [
+        {
+          "id": "cap5",
+          "title": "Capitolo 5 — Rendering Pipeline: sottosistema geometrico",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Il sottosistema geometrico trasforma i vertici dalla rappresentazione locale dell'oggetto fino alle coordinate adatte alla visualizzazione sullo schermo. La domanda fondamentale da porsi a ogni passaggio è: **in quale sistema di coordinate si trova adesso il vertice?**",
+              "title": "1. Obiettivo e percorso completo"
+            },
+            {
+              "type": "code",
+              "code": "Object / Local Space\n        | Model Matrix (M)\n        v\nWorld Space (WCS)\n        | View Matrix (V)\n        v\nView / Eye Space (VCS)\n        | Projection Matrix (P)\n        v\nClip Space\n        | Clipping\n        v\nClip Space ritagliato\n        | Perspective Divide: divisione per w\n        v\nNormalized Device Coordinates (NDC)\n        | Viewport Transform\n        v\nWindow / Screen coordinates"
+            },
+            {
+              "type": "text",
+              "text": "Le matrici **M, V, P** sono trasformazioni matriciali. Clipping, divisione prospettica e viewport sono operazioni successive, con scopi distinti."
+            },
+            {
+              "type": "list",
+              "items": [
+                "**Object/Local Coordinate System (OCS):** coordinate naturali del modello. Ogni oggetto nasce nel proprio frame locale.",
+                "**World Coordinate System (WCS):** sistema comune della scena; permette di confrontare e collocare tutti gli oggetti.",
+                "**View/Camera Coordinate System (VCS):** sistema solidale alla camera. Convenzionalmente la camera si trova nell'origine e guarda lungo l'asse -z (nella convenzione OpenGL usuale).",
+                "**Clip Space:** coordinate omogenee dopo la Projection Matrix, prima della divisione per w.",
+                "**NDC:** coordinate normalizzate dopo la divisione prospettica.",
+                "**Window Space:** coordinate riferite alla viewport, normalmente coordinate dello schermo/pixel."
+              ],
+              "title": "2. Sistemi di riferimento"
+            },
+            {
+              "type": "text",
+              "text": "Cambiare sistema di riferimento **non sposta fisicamente il punto**: cambia il modo numerico in cui lo descriviamo, perché cambiano origine e base."
+            },
+            {
+              "type": "text",
+              "text": "Un frame è composto da un'origine e da una base (gli assi/vettori che definiscono le direzioni). Una matrice di cambio di riferimento contiene gli assi del frame locale e la sua origine, espressi nel frame globale. La matrice inversa effettua il cambio nel verso opposto.",
+              "title": "3. Frame: origine e base"
+            },
+            {
+              "type": "example",
+              "title": "Esempio guidato",
+              "text": "Se l'origine del frame locale è `(10, 5)` e un punto ha coordinate locali `(2, 3)`, in assenza di rotazione o scala: \\(P_{\\text{globale}} = (10+2,\\;5+3) = (12, 8)\\)."
+            },
+            {
+              "type": "text",
+              "text": "La Model Matrix porta i vertici da **Object/Local Space a World Space**. Può combinare traslazione, rotazione e scala, permettendo di riutilizzare la stessa geometria in più posizioni.",
+              "title": "4. Model Matrix (M)"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[P_{world} = M P_{local}\\]"
+            },
+            {
+              "type": "text",
+              "text": "La View Matrix porta i punti da **World Space a View/Camera Space**. Non muove fisicamente la camera: esprime la scena nelle coordinate solidali alla camera. È l'inversa della posa della camera:",
+              "title": "5. View Matrix (V)"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[P_{view} = V P_{world}, \\qquad V = M_{camera}^{-1}\\]"
+            },
+            {
+              "type": "list",
+              "items": [
+                "Un piccolo foro lascia passare la luce; ogni punto genera un raggio che attraversa il foro.",
+                "Tutti i raggi passano per un unico centro di proiezione (modello base della **proiezione prospettica**).",
+                "Sul sensore fisico si forma un'immagine capovolta; in CG si sposta idealmente il piano immagine davanti alla camera per avere un'immagine diritta senza cambiare la geometria dei raggi."
+              ],
+              "title": "6. Pinhole camera"
+            },
+            {
+              "type": "text",
+              "text": "**C (Camera):** posizione nel WCS. **A (At):** target verso cui guarda la camera. **VUP (View Up):** vettore che indica il verso considerato alto. Questi costruiscono la View Transform. Invece **FOV, near, far** appartengono alla **Projection Transform**.",
+              "title": "7. Specificare la camera: C, A, VUP"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[w = \\operatorname{normalize}(C - A), \\qquad u = \\operatorname{normalize}(VUP \\times w), \\qquad v = w \\times u\\]"
+            },
+            {
+              "type": "text",
+              "text": "Se `VUP` è parallelo a `w`, il prodotto vettoriale è nullo e non si può costruire `u`. Con `VUP = (0,1,0)`, `VUP × w = (w_z, 0, -w_x)`.",
+              "title": "8. Costruzione degli assi della camera"
+            },
+            {
+              "type": "text",
+              "text": "La Projection Matrix porta le coordinate da **View Space a Clip Space** (non ancora NDC). La catena completa con vettori colonna è (la matrice più a destra agisce per prima):",
+              "title": "9. Projection Matrix (P)"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[P_{clip} = P V M P_{local}\\]"
+            },
+            {
+              "type": "text",
+              "text": "**Prospettica:** raggi convergenti in un centro; oggetti lontani più piccoli. **Ortografica:** raggi paralleli; dimensioni apparenti costanti rispetto alla distanza.",
+              "title": "10. Proiezione prospettica e ortografica"
+            },
+            {
+              "type": "text",
+              "text": "Il clipping confronta le primitive con il volume di vista (dentro = mantenute, fuori = scartate, parzialmente dentro = ritagliate). Poi avviene la **Perspective Divide** per ottenere NDC in `[-1, 1]`:",
+              "title": "11. Clip Space, clipping, NDC"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[x_{ndc}=\\frac{x_{clip}}{w_{clip}},\\quad y_{ndc}=\\frac{y_{clip}}{w_{clip}},\\quad z_{ndc}=\\frac{z_{clip}}{w_{clip}}\\]"
+            },
+            {
+              "type": "text",
+              "text": "La viewport converte NDC in coordinate finestra `(x_s, y_s)` per origine `(x_0, y_0)`, larghezza `W` e altezza `H`. In OpenGL si usa `glViewport(x, y, width, height)`.",
+              "title": "12. Viewport Transform e Depth Buffer"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[x_s = x_0 + \\frac{x_{ndc}+1}{2}W, \\qquad y_s = y_0 + \\frac{y_{ndc}+1}{2}H\\]"
+            },
+            {
+              "type": "text",
+              "text": "Il **depth buffer (Z-buffer)** memorizza la profondità dei frammenti per mostrare l'oggetto più vicino alla camera."
+            },
+            {
+              "type": "sintesi",
+              "title": "Domanda orale: sottosistema geometrico",
+              "text": "Il vertice parte in Object Space. La Model Matrix lo porta in World Space; la View Matrix lo esprime nel riferimento della camera; la Projection Matrix lo porta in Clip Space. Dopo il clipping si divide per w e si ottengono le coordinate NDC nell'intervallo canonico [-1,1]. La Viewport Transform converte NDC in coordinate della finestra. La catena è PVM, letta da destra a sinistra con vettori colonna."
+            }
+          ]
+        },
+        {
+          "id": "cap8",
+          "title": "Capitolo 8 — Curve parametriche e spline",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Una curva parametrica associa a ogni parametro `t` un punto dello spazio: \\(C:[a,b]\\to\\mathbb{R}^d\\), \\(C(t)=(x(t),y(t))\\) (con `z(t)` in 3D).",
+              "title": "1. Curve parametriche"
+            },
+            {
+              "type": "text",
+              "text": "La derivata prima \\(C'(t)\\) è il vettore tangente. La sua norma \\(v(t)=\\|C'(t)\\|\\) è la velocità scalare. Una curva `C¹` è **regolare** se \\(\\|C'(t)\\| > 0\\;\\forall t\\in[a,b]\\). Il **sostegno** è la traiettoria geometrica.",
+              "title": "2. Tangente, velocità e regolarità"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[L(C) = \\int_a^b \\|C'(t)\\|\\,dt = \\int_a^b \\sqrt{x'(t)^2 + y'(t)^2}\\,dt\\]"
+            },
+            {
+              "type": "list",
+              "items": [
+                "**G0:** gli archi si incontrano nello stesso punto `A(b) = B(c)`.",
+                "**C0:** la funzione parametrica a tratti è continua (`A(b) = B(c)`).",
+                "**G1:** stesso punto e tangenti parallele e concordi: `B'(c) = λ A'(b)` con `λ > 0` (moduli anche diversi).",
+                "**C1:** stesso punto e stessa derivata: `A'(b) = B'(c)` (direzione, verso e modulo uguali). Se non nulle, C1 implica G1."
+              ],
+              "title": "4. Continuità ai raccordi: G0, C0, G1, C1"
+            },
+            {
+              "type": "text",
+              "text": "Un tratto cubico di Hermite è determinato da 4 dati: `P0`, `P1`, `D0`, `D1`. Le funzioni base su `[0,1]` sono:",
+              "title": "5. Interpolazione cubica di Hermite"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[h_{00}(t)=2t^3-3t^2+1,\\quad h_{01}(t)=-2t^3+3t^2,\\quad h_{10}(t)=t^3-2t^2+t,\\quad h_{11}(t)=t^3-t^2\\]"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[C(t) = h_{00}(t)P_0 + h_{01}(t)P_1 + h_{10}(t)D_0 + h_{11}(t)D_1\\]"
+            },
+            {
+              "type": "text",
+              "text": "Su un intervallo generico `[t_i, t_{i+1}]` con \\(\\Delta_i = t_{i+1}-t_i\\) e \\(s=(t-t_i)/\\Delta_i\\), i termini delle derivate vanno moltiplicati per `Δ_i`: \\(C_i(t) = h_{00}(s)P_i + h_{01}(s)P_{i+1} + \\Delta_i h_{10}(s)D_i + \\Delta_i h_{11}(s)D_{i+1}\\). Condividere `P_i` e `D_i` garantisce continuità C1 (non automaticamente C2).",
+              "title": "6. Hermite su intervallo generico e a tratti"
+            },
+            {
+              "type": "list",
+              "items": [
+                "**Rapporti incrementali / differenze finite:** secante \\(q_i = (P_{i+1}-P_i)/(t_{i+1}-t_i)\\); con passo uniforme `h`, stima centrata \\(D_i \\approx (P_{i+1}-P_{i-1})/(2h)\\).",
+                "**Cardinal spline:** parametro di tensione `c`; `c=0` dà Catmull-Rom uniforme, `c=1` annulla le tangenti nei nodi.",
+                "**Catmull–Rom:** Cardinal con `c=0`, tangente in `P_i` parallela a `P_{i+1} - P_{i-1}`.",
+                "**Spline TCB (Kochanek–Bartels):** **T (Tension)** regola l'ampiezza (`1-T`), **B (Bias)** il peso relativo delle secanti (direzione), **C (Continuity)** distingue tangente entrante `D_i^-` e uscente `D_i^+` (creando spigoli se diverse)."
+              ],
+              "title": "7. Scelta delle derivate: Cardinal, Catmull-Rom, TCB"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Concetto",
+                "Da ricordare"
+              ],
+              "rows": [
+                [
+                  "Curva parametrica",
+                  "C(t) restituisce un punto al variare di t"
+                ],
+                [
+                  "C'(t) / Regolarità",
+                  "Vettore tangente; regolare se mai nullo"
+                ],
+                [
+                  "G0 / C0 / G1 / C1",
+                  "Posizione uguale; tangenti concordi (G1); derivate uguali (C1)"
+                ],
+                [
+                  "Hermite",
+                  "2 punti + 2 derivate con funzioni base cubiche"
+                ],
+                [
+                  "Catmull-Rom / TCB",
+                  "Tangente centrata (c=0); T ampiezza, B bias, C continuità"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cap9",
+          "title": "Capitolo 9 — Geometry stage: Clipping",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Il clipping elimina o ritaglia le parti delle primitive fuori dalla regione visualizzabile. In Cohen–Sutherland 2D le 4 rette del rettangolo dividono il piano in 9 regioni, codificate con un **outcode a 4 bit**:",
+              "title": "1. Cohen–Sutherland e outcode"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Bit",
+                "Significato"
+              ],
+              "rows": [
+                [
+                  "1000",
+                  "sopra (y > y_max)"
+                ],
+                [
+                  "0100",
+                  "sotto (y < y_min)"
+                ],
+                [
+                  "0010",
+                  "destra (x > x_max)"
+                ],
+                [
+                  "0001",
+                  "sinistra (x < x_min)"
+                ],
+                [
+                  "0000",
+                  "interno alla finestra"
+                ]
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "**Accettazione banale:** `C0 OR C1 == 0` → entrambi gli estremi sono interni, segmento accettato.",
+                "**Rigetto banale:** `C0 AND C1 != 0` → condividono almeno un semipiano esterno, segmento rifiutato.",
+                "**Caso generale:** `OR != 0` e `AND == 0` → si calcola l'intersezione con un bordo indicato da un bit a 1, si sostituisce l'estremo esterno, si ricalcolano gli outcode e si ripete."
+              ],
+              "title": "2. Criteri logici (OR / AND) e procedura"
+            },
+            {
+              "type": "text",
+              "text": "Formula parametrica del segmento per calcolare le intersezioni con i bordi:",
+              "title": "3. Rappresentazione parametrica e intersezioni"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[x(t)=x_0+t(x_1-x_0),\\qquad y(t)=y_0+t(y_1-y_0),\\qquad 0\\le t\\le 1\\]"
+            },
+            {
+              "type": "example",
+              "title": "Esempio guidato",
+              "text": "Finestra `[0,10]×[0,10]`, `A=(-2,4)`, `B=(6,4)`. Outcode `A=0001`, `B=0000`. Intersezione con `x=0`: `-2 + 8t = 0` ⇒ `t = 1/4`, `y = 4`. Nuovo estremo `A'=(0,4)`."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "OR zero → accetta; AND non zero → rigetta; altrimenti → calcola intersezione parametrica con un bordo, sostituisci l'estremo esterno, ricalcola l'outcode e ripeti."
+            }
+          ]
+        },
+        {
+          "id": "cap10",
+          "title": "Capitolo 10 e 10.2 — Sottosistema raster",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "Application / CPU -> Geometry stage -> Rasterization / Scan conversion -> Fragment processing -> Depth / Visibility tests -> Framebuffer / Display"
+            },
+            {
+              "type": "text",
+              "text": "La rasterizzazione è il processo di **discretizzazione** che trasforma una primitiva geometrica continua in pixel/frammenti sulla griglia discreta dello schermo, interpolando attributi come colore, profondità, normali e coordinate texture.",
+              "title": "1. Pipeline e definizione"
+            },
+            {
+              "type": "list",
+              "items": [
+                "**DDA (Digital Differential Analyzer):** usa la pendenza `m = Δy/Δx`. Se `|m|≤1` avanza su `x` e aggiorna `y ← y + m` con `round(y)`. Semplice ma usa floating point e arrotondamenti.",
+                "**Bresenham / Midpoint (segmenti):** evita il floating point usando una variabile di decisione intera valutata nel punto medio `M = (x_p+1, y_p+1/2)`. Per `0<m≤1`: `d_0 = 2Δy - Δx`, `Δd_E = 2Δy`, `Δd_{NE} = 2(Δy-Δx)`.",
+                "**Midpoint per circonferenze:** usa `F(x,y) = x²+y²-R²=0`, calcola un solo ottante partendo da `(0,R)` con `d_0 = 1-R` e sfrutta la **simmetria** per gli altri 7 ottanti."
+              ],
+              "title": "2. Rasterizzazione di segmenti e circonferenze"
+            },
+            {
+              "type": "text",
+              "text": "Per ogni lato del triangolo si costruisce una **edge function** `E_i(x,y)`. Con vertici in senso antiorario, un campione è interno se tutte e tre sono `≤ 0`. Si testa il **centro del pixel** `(i+1/2, j+1/2)` limitando la visita al **bounding box** del triangolo.",
+              "title": "3. Rasterizzazione dei triangoli e Bounding Box"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[P = \\alpha A + \\beta B + \\gamma C, \\qquad \\alpha + \\beta + \\gamma = 1, \\qquad C(P) = \\alpha C_A + \\beta C_B + \\gamma C_C\\]"
+            },
+            {
+              "type": "text",
+              "text": "Le **coordinate baricentriche** `(α, β, γ)` (non negative per punti interni) interpolano gli attributi. Dopo una proiezione prospettica serve l'**interpolazione perspective-correct** (interpolando `a_i/w_i` e `1/w_i` e poi dividendo) per evitare distorsioni su texture e colori.",
+              "title": "4. Coordinate baricentriche e perspective-correct"
+            },
+            {
+              "type": "sintesi",
+              "title": "Domande orali sottosistema raster",
+              "text": "Rasterizzare converte primitive continue in frammenti. DDA usa incrementi float; Bresenham usa aritmetica intera; Midpoint cerchio calcola un ottante per simmetria. I triangoli si rasterizzano visitando il bounding box e testando le 3 edge functions al centro del pixel, interpolando gli attributi con coordinate baricentriche (perspective-correct)."
+            }
+          ]
+        },
+        {
+          "id": "formulario",
+          "title": "Formulario rapido",
+          "blocks": [
+            {
+              "type": "formula",
+              "latex": "\\[P_{world}=MP_{local},\\quad P_{view}=VP_{world},\\quad P_{clip}=PVM P_{local}\\]"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[(x_{ndc},y_{ndc},z_{ndc})=\\left(\\frac{x_{clip}}{w_{clip}},\\frac{y_{clip}}{w_{clip}},\\frac{z_{clip}}{w_{clip}}\\right),\\quad x_s=x_0+\\frac{x_{ndc}+1}{2}W\\]"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[w=\\operatorname{normalize}(C-A),\\quad u=\\operatorname{normalize}(VUP\\times w),\\quad v=w\\times u\\]"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[C(t)=h_{00}P_0+h_{01}P_1+h_{10}D_0+h_{11}D_1\\]"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[P_{ij}=(i+\\tfrac{1}{2},j+\\tfrac{1}{2}),\\qquad P=\\alpha A+\\beta B+\\gamma C,\\quad \\alpha+\\beta+\\gamma=1\\]"
+            }
+          ]
+        }
+      ],
+      "quizzes": [
+        {
+          "id": "q-geo-stage",
+          "title": "Test Geometric Stage (20 Scelta Multipla + 10 Vero/Falso)",
+          "description": "Test completo sul sottosistema geometrico: matrici M, V, P, Clip Space, NDC e Viewport.",
+          "questions": [
+            {
+              "q": "Qual è il percorso corretto di un vertice nella pipeline geometrica?",
+              "options": [
+                "Local → View → World → Clip → NDC",
+                "Local → World → View → Clip → NDC → Window",
+                "World → Local → Clip → View → Window",
+                "Local → World → NDC → Clip → Window"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è il compito principale della Model Matrix?",
+              "options": [
+                "Portare i vertici da Local a World",
+                "Portare i vertici da World a View",
+                "Convertire NDC in pixel",
+                "Eseguire il clipping"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quale trasformazione viene applicata dopo la Model Matrix?",
+              "options": [
+                "Projection",
+                "Viewport",
+                "View",
+                "Perspective Divide"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "La View Matrix trasforma le coordinate:",
+              "options": [
+                "Local in World",
+                "World in View",
+                "View in Clip",
+                "NDC in Window"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è la formula corretta per ottenere le coordinate Clip?",
+              "options": [
+                "MVP P_local",
+                "VMP P_local",
+                "PVM P_local",
+                "MVP⁻¹ P_local"
+              ],
+              "answer": 2,
+              "explanation": "Con vettori colonna la matrice più a destra agisce per prima: prima M, poi V, infine P (P·V·M·P_local)."
+            },
+            {
+              "q": "Con vettori colonna, in quale ordine si applicano le matrici nella composizione PVM?",
+              "options": [
+                "Prima P, poi V, poi M",
+                "Prima V, poi M, poi P",
+                "Prima M, poi V, poi P",
+                "Prima M, poi P, poi V"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Dopo l'applicazione della Projection Matrix, il vertice si trova in:",
+              "options": [
+                "World Space",
+                "View Space",
+                "NDC",
+                "Clip Space"
+              ],
+              "answer": 3
+            },
+            {
+              "q": "Che cosa contiene Clip Space?",
+              "options": [
+                "Coordinate omogenee dopo la proiezione",
+                "Coordinate pixel",
+                "Solo coordinate bidimensionali",
+                "Coordinate già divise per w"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "A cosa serve il clipping?",
+              "options": [
+                "A trasformare Local in World",
+                "A eliminare o ritagliare le parti fuori dal volume di vista",
+                "A calcolare il colore dei frammenti",
+                "A convertire coordinate NDC in pixel"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quando avviene la divisione prospettica?",
+              "options": [
+                "Prima della Model Matrix",
+                "Prima della Projection Matrix",
+                "Dopo il clipping, per ottenere NDC",
+                "Dopo la viewport"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Come si calcola x in NDC?",
+              "options": [
+                "x_clip · w_clip",
+                "x_clip / w_clip",
+                "x_clip + w_clip",
+                "w_clip / x_clip"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è l'intervallo canonico OpenGL delle coordinate NDC?",
+              "options": [
+                "[0,1]",
+                "[-255,255]",
+                "[-1,1]",
+                "[0,∞]"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Che cosa rappresenta la quarta coordinata w nella trasformazione prospettica?",
+              "options": [
+                "La larghezza della viewport",
+                "Una coordinata usata nella normalizzazione prospettica",
+                "Il colore del vertice",
+                "La posizione della camera"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è una caratteristica della proiezione ortografica?",
+              "options": [
+                "Gli oggetti lontani appaiono sempre più piccoli",
+                "I raggi di proiezione sono paralleli",
+                "I raggi convergono in un centro",
+                "Richiede sempre una divisione per la profondità"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Nella proiezione prospettica, due oggetti identici a distanze differenti:",
+              "options": [
+                "Hanno sempre la stessa dimensione apparente",
+                "Quello più lontano appare più piccolo",
+                "Quello più lontano appare più grande",
+                "Non possono essere proiettati"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quale operazione converte NDC in coordinate della viewport?",
+              "options": [
+                "Clipping",
+                "Model Transform",
+                "Perspective Divide",
+                "Viewport Transform"
+              ],
+              "answer": 3
+            },
+            {
+              "q": "Una viewport ha origine (0,0), larghezza 800 e altezza 600. Dove viene mappato il punto NDC (0,0)?",
+              "options": [
+                "(0,0)",
+                "(800,600)",
+                "(400,300)",
+                "(200,150)"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Dove viene mappato il punto NDC (-1,-1) con origine viewport (0,0)?",
+              "options": [
+                "(0,0)",
+                "(800,600)",
+                "(400,300)",
+                "(-1,-1)"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quale funzione OpenGL configura la viewport?",
+              "options": [
+                "glViewMatrix()",
+                "glViewport()",
+                "glProjection()",
+                "glClipSpace()"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Nel vertex shader, che cosa rappresenta il valore assegnato a gl_Position?",
+              "options": [
+                "Una coordinata pixel già definitiva",
+                "La posizione del vertice in Clip Space",
+                "Il colore finale del frammento",
+                "La posizione del vertice in NDC dopo la viewport"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "La Model Matrix trasforma le coordinate locali in coordinate del mondo.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "La View Matrix porta i vertici dal sistema della camera al sistema World.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "La Projection Matrix trasforma le coordinate View in Clip Space.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Dopo la Projection Matrix, le coordinate sono già in NDC.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Il clipping può generare nuovi vertici quando una primitiva viene tagliata.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "La divisione per w serve a ottenere le coordinate NDC.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Nel sistema NDC OpenGL, il punto (0,0,0) si trova al centro del volume normalizzato.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Con la proiezione ortografica, un oggetto mantiene la stessa dimensione apparente indipendentemente dalla distanza.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "La viewport trasforma le coordinate Window in coordinate NDC.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "gl_Position contiene direttamente le coordinate pixel finali.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            }
+          ]
+        },
+        {
+          "id": "q-clipping",
+          "title": "Test Clipping (20 Scelta Multipla + 10 Vero/Falso)",
+          "description": "Quiz completo sull'algoritmo di Cohen–Sutherland, outcode e intersezioni parametriche.",
+          "questions": [
+            {
+              "q": "Qual è lo scopo del clipping?",
+              "options": [
+                "Aumentare la risoluzione",
+                "Eliminare le parti esterne alla regione visualizzabile",
+                "Calcolare i colori dei vertici",
+                "Trasformare le coordinate locali in globali"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Nel caso 2D, la finestra di clipping considerata dall'algoritmo è generalmente:",
+              "options": [
+                "Un cerchio",
+                "Un triangolo",
+                "Un rettangolo",
+                "Una sfera"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Quante regioni si ottengono dividendo il piano con i quattro bordi del rettangolo?",
+              "options": [
+                "4",
+                "6",
+                "8",
+                "9"
+              ],
+              "answer": 3
+            },
+            {
+              "q": "Quanti bit contiene un outcode di Cohen–Sutherland?",
+              "options": [
+                "2",
+                "3",
+                "4",
+                "8"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Quale codice indica un punto interno alla finestra?",
+              "options": [
+                "0000",
+                "1111",
+                "1000",
+                "0001"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quale bit indica che un punto è sopra la finestra?",
+              "options": [
+                "0001",
+                "0010",
+                "0100",
+                "1000"
+              ],
+              "answer": 3
+            },
+            {
+              "q": "Quale bit indica che un punto è a sinistra?",
+              "options": [
+                "0001",
+                "0010",
+                "0100",
+                "1000"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quale operazione logica viene usata per l'accettazione banale?",
+              "options": [
+                "AND",
+                "OR",
+                "XOR",
+                "NOT"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quando si verifica l'accettazione banale?",
+              "options": [
+                "Quando OR è zero",
+                "Quando AND è zero",
+                "Quando OR è diverso da zero",
+                "Quando entrambi i codici sono diversi da zero"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quale operazione logica viene usata per il rigetto banale?",
+              "options": [
+                "OR",
+                "XOR",
+                "AND",
+                "NOT"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Quando si verifica il rigetto banale?",
+              "options": [
+                "Quando OR è zero",
+                "Quando AND è diverso da zero",
+                "Quando AND è zero",
+                "Quando entrambi gli outcode sono zero"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Se OR è diverso da zero e AND è zero, cosa si deve fare?",
+              "options": [
+                "Accettare immediatamente",
+                "Rifiutare immediatamente",
+                "Calcolare un'intersezione e ripetere i controlli",
+                "Terminare senza modifiche"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Due punti hanno outcode 1000 e 1001. Qual è il risultato dell'AND?",
+              "options": [
+                "0000",
+                "1000",
+                "1001",
+                "0001"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Due punti hanno outcode 0001 e 0000. Qual è il risultato dell'OR?",
+              "options": [
+                "0000",
+                "0001",
+                "0010",
+                "1000"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Un segmento con entrambi gli estremi a sinistra della finestra:",
+              "options": [
+                "È sempre accettato",
+                "È rifiutato tramite AND non nullo",
+                "Richiede sempre due intersezioni",
+                "Viene trasformato in un punto"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quale rappresentazione viene usata per descrivere il segmento durante il calcolo dell'intersezione?",
+              "options": [
+                "Forma parametrica",
+                "Coordinate baricentriche",
+                "Coordinate polari",
+                "Forma omogenea della camera"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Nella formula x(t)=x0+t(x1−x0), quale intervallo assume t?",
+              "options": [
+                "t<0",
+                "0≤t≤1",
+                "t>1",
+                "t è sempre intero"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "La finestra è [0,10]×[0,10]. Il punto A=(-2,4) si trova:",
+              "options": [
+                "A destra",
+                "Sotto",
+                "A sinistra",
+                "Sopra"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Nel segmento A=(-2,4), B=(6,4), qual è il parametro dell'intersezione con x=0?",
+              "options": [
+                "1/8",
+                "1/4",
+                "1/2",
+                "3/4"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Dopo aver sostituito un estremo con il punto di intersezione, l'algoritmo:",
+              "options": [
+                "Termina sempre",
+                "Ripete i controlli sugli outcode",
+                "Esegue la viewport",
+                "Calcola la normale"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Il clipping conserva soltanto le parti delle primitive che ricadono nella regione visualizzabile.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Il punto interno alla finestra ha outcode 1111.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Il bit 0010 indica che il punto è a destra.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Se l'OR dei due outcode è zero, il segmento è accettato.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Se l'AND dei due outcode è diverso da zero, il segmento viene rifiutato.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Se l'AND è zero, il segmento deve essere sempre accettato.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Nel caso generale di clipping, si calcola un'intersezione con un bordo.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Il parametro t della forma parametrica del segmento è compreso tra 0 e 1.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Nel caso A=(-2,4), B=(6,4), l'intersezione con x=0 è (0,4).",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Dopo il taglio, Cohen–Sutherland ripete il controllo degli outcode.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            }
+          ]
+        },
+        {
+          "id": "q-raster",
+          "title": "Test Sottosistema Raster (20 Scelta Multipla + 10 Vero/Falso)",
+          "description": "Batteria di ripasso sui paragrafi 10 e 10.2: DDA, Bresenham, Midpoint, Edge Functions e Baricentriche.",
+          "questions": [
+            {
+              "q": "Che cosa fa la rasterizzazione?",
+              "options": [
+                "Trasforma pixel in vertici",
+                "Converte primitive continue in frammenti/pixel",
+                "Calcola soltanto le luci",
+                "Sposta la camera"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Perché è necessaria la rasterizzazione?",
+              "options": [
+                "Perché lo schermo è discreto mentre le primitive sono continue",
+                "Perché le coordinate locali sono negative",
+                "Per eliminare la prospettiva",
+                "Per invertire la Model Matrix"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Che cosa produce la rasterizzazione?",
+              "options": [
+                "Soltanto matrici",
+                "Frammenti con posizione e attributi",
+                "Solo coordinate World",
+                "Solo outcode"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quale algoritmo usa incrementi di coordinate e arrotondamento?",
+              "options": [
+                "Cohen–Sutherland",
+                "DDA",
+                "Catmull–Rom",
+                "Z-buffer"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è un limite del DDA?",
+              "options": [
+                "Non può disegnare linee diagonali",
+                "Usa spesso floating point e arrotondamenti",
+                "Richiede sempre una camera prospettica",
+                "Funziona solo per cerchi"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è il vantaggio classico di Bresenham rispetto a DDA?",
+              "options": [
+                "Usa soltanto coordinate omogenee",
+                "Usa aritmetica intera e una variabile di decisione",
+                "Non richiede pixel",
+                "Calcola il colore finale"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Nel caso 0<m≤1, quali sono i due pixel candidati dopo P=(xp,yp)?",
+              "options": [
+                "Nord e sud",
+                "E e NE",
+                "Est e sud-est",
+                "Ovest e nord-ovest"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Dove si trova il punto medio usato nel Midpoint per segmenti?",
+              "options": [
+                "(xp+1, yp+1/2)",
+                "(xp, yp)",
+                "(xp+1/2, yp+1)",
+                "(xp−1, yp)"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Che cosa decide la variabile d di Bresenham?",
+              "options": [
+                "Il colore del pixel",
+                "Quale pixel candidato è più vicino alla retta",
+                "Il FOV della camera",
+                "La profondità della scena"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Perché si può calcolare un solo ottante della circonferenza?",
+              "options": [
+                "Perché gli altri non sono visibili",
+                "Per la simmetria della circonferenza",
+                "Perché il raggio è costante solo in un ottante",
+                "Perché il framebuffer memorizza un ottante"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è l'equazione implicita della circonferenza di raggio R e centro nell'origine?",
+              "options": [
+                "x+y−R=0",
+                "x²+y²−R²=0",
+                "x²−y²=R",
+                "xy=R²"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Che cosa rappresenta un'edge function?",
+              "options": [
+                "Una funzione che testa da quale lato di un bordo si trova un punto",
+                "Una funzione di illuminazione",
+                "Una matrice di proiezione",
+                "Un filtro anti-aliasing"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Per il test del triangolo, quando un campione è interno secondo la convenzione delle dispense?",
+              "options": [
+                "Se almeno una edge function è positiva",
+                "Se tutte e tre le edge functions sono ≤0",
+                "Se tutte sono maggiori di zero",
+                "Se la somma è zero"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quale punto del pixel viene testato nel campionamento singolo più semplice?",
+              "options": [
+                "L'angolo in alto a destra",
+                "Il centro del pixel",
+                "Il vertice del triangolo più vicino",
+                "Un punto casuale"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Che cosa non misura il test al centro del pixel?",
+              "options": [
+                "Se il campione centrale è interno",
+                "La frazione di area del pixel coperta dalla primitiva",
+                "Le coordinate del campione",
+                "Il segno delle edge functions"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "A cosa serve il bounding box?",
+              "options": [
+                "A racchiudere la regione candidata e limitare i pixel da testare",
+                "A calcolare la View Matrix",
+                "A cambiare i colori dei vertici",
+                "A eliminare il clipping"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Qual è la somma delle coordinate baricentriche?",
+              "options": [
+                "0",
+                "1",
+                "2",
+                "Dipende dal colore"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "A cosa servono le coordinate baricentriche?",
+              "options": [
+                "A interpolare attributi tra i vertici",
+                "A creare la camera",
+                "A calcolare l'outcode",
+                "A configurare la viewport"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quali attributi possono essere interpolati nel triangolo?",
+              "options": [
+                "Solo il colore",
+                "Colore, profondità, normali e coordinate texture",
+                "Solo la posizione della camera",
+                "Solo il FOV"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Perché serve l'interpolazione perspective-correct?",
+              "options": [
+                "Per evitare il clipping",
+                "Per correggere l'interpolazione degli attributi dopo proiezione prospettica",
+                "Per trasformare Local in World",
+                "Per convertire i pixel in triangoli"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Le primitive geometriche sono continue, mentre lo schermo è discreto.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "La rasterizzazione e il rendering sono sinonimi perfetti.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "DDA usa normalmente incrementi e arrotondamenti.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Bresenham può essere implementato con aritmetica intera.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Nel Midpoint per segmenti si sceglie tra due pixel candidati.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Per rasterizzare un cerchio con il Midpoint si calcolano tutti i punti indipendentemente.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Il test al centro del pixel misura esattamente l'area coperta del pixel.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Le coordinate baricentriche di un punto interno sono non negative e sommano a 1.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Le edge functions servono a stabilire se un campione è dentro o fuori dal triangolo.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "La perspective-correct interpolation è utile per attributi come le coordinate texture.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            }
+          ]
+        },
+        {
+          "id": "q-storiche",
+          "title": "Appendice — Domande storiche recuperate dagli screenshot (5–30)",
+          "description": "Domande 5–30 dal vecchio quiz sul sottosistema geometrico e camera (le prime 4 non erano negli screenshot recuperati).",
+          "questions": [
+            {
+              "q": "(5) In quale sistema la camera si trova convenzionalmente nell'origine?",
+              "options": [
+                "Object Space",
+                "World Space",
+                "View Space",
+                "Clip Space"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "(6) Qual è la trasformazione effettuata dalla Model Matrix?",
+              "options": [
+                "WCS → VCS",
+                "OCS → WCS",
+                "VCS → WCS",
+                "Clip → NDC"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(7) Qual è la trasformazione effettuata dalla View Matrix?",
+              "options": [
+                "OCS → WCS",
+                "WCS → VCS",
+                "VCS → WCS",
+                "NDC → Window"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(8) Che cosa contiene la matrice di cambiamento dal frame locale a quello globale?",
+              "options": [
+                "Solo la posizione del punto",
+                "Gli assi locali e l'origine espressi nel frame globale",
+                "Solo gli angoli di rotazione",
+                "Le coordinate dei pixel"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(9) Nella matrice 2D omogenea, che cosa rappresenta la terza colonna?",
+              "options": [
+                "Il primo asse locale",
+                "Il secondo asse locale",
+                "L'origine locale espressa nel sistema globale",
+                "La normale al piano"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "(10) Se il frame locale ha origine (10,5) e un punto locale è (2,3), quali sono le coordinate globali?",
+              "options": [
+                "(8,2)",
+                "(12,8)",
+                "(10,3)",
+                "(2,3)"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(11) A cosa serve l'inversa della matrice di cambio di riferimento?",
+              "options": [
+                "A cambiare la geometria dell'oggetto",
+                "A passare nel verso opposto",
+                "A calcolare il FOV",
+                "A eliminare la traslazione"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(12) Qual è il modello geometrico della pinhole camera?",
+              "options": [
+                "Una camera con più centri di proiezione",
+                "Una camera con un unico centro di proiezione",
+                "Una camera ortografica",
+                "Una camera senza piano immagine"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(13) Che cosa succede all'immagine sul sensore nella camera pinhole fisica?",
+              "options": [
+                "È capovolta",
+                "È sempre ingrandita",
+                "È priva di prospettiva",
+                "È parallela al piano"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "(14) Perché in Computer Graphics si immagina il piano immagine davanti alla camera?",
+              "options": [
+                "Per eliminare la prospettiva",
+                "Per ottenere un'immagine diritta senza cambiare il modello prospettico",
+                "Per modificare il centro di proiezione",
+                "Per eliminare il clipping"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(15) Che cosa rappresenta C nella specifica della camera?",
+              "options": [
+                "Il target",
+                "Il campo visivo",
+                "La posizione della camera",
+                "Il piano lontano"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "(16) Che cosa rappresenta A?",
+              "options": [
+                "Il punto verso cui guarda la camera",
+                "Il verso alto",
+                "L'origine del mondo",
+                "Il piano vicino"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "(17) A cosa serve VUP?",
+              "options": [
+                "A definire il verso alto della camera",
+                "A stabilire la distanza near",
+                "A definire il target",
+                "A impostare la risoluzione"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "(18) Quali parametri appartengono alla Projection Transform?",
+              "options": [
+                "C, A e VUP",
+                "FOV, near e far",
+                "u, v e w",
+                "OCS, WCS e VCS"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(19) Come viene definito l'asse w?",
+              "options": [
+                "normalize(A−C)",
+                "normalize(C−A)",
+                "VUP × A",
+                "C × A"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(20) Qual è la relazione corretta per ottenere la View Matrix dalla posa della camera?",
+              "options": [
+                "V=M",
+                "V=M⁻¹",
+                "V=M²",
+                "V=M+I"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(21) Un frame è composto da un'origine e da una base.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "(22) Lo stesso punto geometrico cambia posizione fisica quando cambiamo sistema di riferimento.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(23) Il World Space è un sistema comune in cui possiamo esprimere tutti gli oggetti.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "(24) La Model Matrix porta i punti dal World Space al View Space.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(25) La View Matrix porta i punti dal World Space al sistema della camera.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "(26) La pinhole camera utilizza un unico centro di proiezione.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "(27) Nella camera fisica l'immagine si forma diritta sul sensore.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(28) Spostare idealmente il piano immagine davanti alla camera cambia il modello prospettico.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(29) FOV, near e far sono parametri utilizzati per specificare la View Transform.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "(30) Se VUP è parallelo a w, il prodotto vettoriale VUP×w è nullo.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "parziale-1",
+      "badge": "Parziale I • 2026/2027",
+      "badgeColor": "purple",
+      "title": "Parziale I: Domande & Quiz 11–20",
+      "subtitle": "Tracce d'esame con spiegazione, esempi guidati, integrazioni teoriche, sintesi orali e quiz a scelta multipla.",
+      "note": "Basato su Computer_Graphics_Parziale_I_Dispensa_Completa_20_Domande.pdf (A.A. 2026/2027). Usa il pulsante 'Nascondi sintesi (Autoverifica)' in alto per provare a rispondere oralmente prima di leggere la sintesi!",
+      "relatedPdf": "progetti/Domande_Computer_Graphics_Parziale_I_2026_2027.pdf",
+      "sections": [
+        {
+          "id": "d1",
+          "title": "1. Architettura della GPU",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Traccia:** Descrivere i principali componenti di una scheda grafica: GPU, memoria video, color framebuffer e depth buffer (z-buffer). Che cosa si intende per architettura SIMD e quali vantaggi offre nell'elaborazione grafica?"
+            },
+            {
+              "type": "text",
+              "text": "La **GPU** elabora in parallelo le informazioni grafiche. I dati di una mesh (es. `MeshData`) partono in CPU e vengono caricati con `glBufferData()` nei **VBO**. Il **color framebuffer** conserva i colori finali dell'immagine; il **depth buffer (z-buffer)** registra la profondità per il test di visibilità."
+            },
+            {
+              "type": "example",
+              "title": "Esempio guidato",
+              "text": "Due triangoli proiettati sulla stessa zona dello schermo generano frammenti per entrambi: lo z-buffer stabilisce quale frammento sia davanti e il color framebuffer memorizza il colore risultante."
+            },
+            {
+              "type": "integration",
+              "title": "Integrazione teorica — non esplicitata nelle slide",
+              "text": "La **VRAM** è la memoria video ad alta banda passante (vertici, texture, buffer). **SIMD (Single Instruction, Multiple Data)** applica la stessa istruzione simultaneamente a più dati (es. migliaia di vertici o frammenti; nelle GPU moderne modello SIMT). Vantaggio: altissimo throughput su operazioni omogenee; limite: divergenze di flusso."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "La GPU elabora in parallelo molti vertici e frammenti usando dati memorizzati anche nella VRAM. Il framebuffer contiene i colori finali, mentre lo z-buffer supporta il test di visibilità. Il paradigma SIMD applica una stessa istruzione a più dati e aumenta il throughput grafico."
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "title": "2. Grafica raster e grafica vettoriale",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Traccia:** Differenze tra rappresentazione raster e vettoriale, come vengono rappresentate le immagini nei due casi e applicazioni preferibili."
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Descrizione geometrica (Vettoriale)",
+                "Rappresentazione raster"
+              ],
+              "rows": [
+                [
+                  "Primitive e coordinate matematiche",
+                  "Griglia discreta di pixel"
+                ],
+                [
+                  "Forme nello spazio continuo",
+                  "Campioni su posizioni discrete"
+                ],
+                [
+                  "Ideale per loghi, icone, tipografia (SVG)",
+                  "Ideale per fotografie e dettagli locali (PNG, JPEG)"
+                ]
+              ]
+            },
+            {
+              "type": "example",
+              "title": "Esempio guidato",
+              "text": "Un triangolo definito da `A=(0,0), B=(4,0), C=(2,3)` è una forma geometrica continua; la rasterizzazione stabilisce quali pixel della griglia cadono al suo interno."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Il raster descrive l'immagine come matrice di pixel ed è adatto soprattutto alle fotografie. Il vettoriale descrive forme matematiche ed è adatto a loghi, icone e grafica ridimensionabile. Il rendering traduce le primitive geometriche in pixel."
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "title": "3. Dalla pipeline fissa a quella programmabile",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Traccia:** Evoluzione dalla pipeline fixed-function alla pipeline programmabile, motivazioni, ruolo degli shader e vantaggi."
+            },
+            {
+              "type": "text",
+              "text": "Nella pipeline programmabile alcuni stadi sono controllati da programmi **shader** scritti in **GLSL** e collegati in uno shader program: **Vertex Shader** (elabora vertici e posizioni) e **Fragment Shader** (determina il colore del frammento)."
+            },
+            {
+              "type": "integration",
+              "title": "Integrazione teorica — non esplicitata nelle slide",
+              "text": "Nella pipeline **fixed-function** le operazioni (trasformazioni, luci, texture) erano blocchi predefiniti configurabili solo tramite stati/parametri. Gli shader offrono flessibilità e riuso per materiali ed effetti personalizzati, mentre rasterizzazione e vari test restano a funzione fissa."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "La pipeline fixed-function prevedeva operazioni poco personalizzabili; la pipeline programmabile usa shader GLSL per personalizzare trasformazione dei vertici e colore dei frammenti, rendendo possibili effetti e materiali più flessibili."
+            }
+          ]
+        },
+        {
+          "id": "d4",
+          "title": "4. Stadi della Graphics Rendering Pipeline",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Traccia:** Funzionamento di Application, Geometry Processing e Rasterization."
+            },
+            {
+              "type": "list",
+              "items": [
+                "**Application (CPU):** stato della scena, input, aggiornamento posizioni, preparazione vertici e oggetti.",
+                "**Geometry Processing:** trasformazioni di modellazione e vista, proiezione e clipping.",
+                "**Rasterization (GPU):** conversione primitive in frammenti, interpolazione attributi (colore, profondità, normali, UV), fragment processing e visibility test verso il framebuffer."
+              ]
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Application prepara scena e input; geometry processing trasforma, proietta e ritaglia i vertici; rasterization individua frammenti, interpola attributi ed esegue i test necessari alla scrittura del framebuffer."
+            }
+          ]
+        },
+        {
+          "id": "d5",
+          "title": "5. Spazi vettoriali, prodotti e normale",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Traccia:** Definire spazio vettoriale, prodotto scalare, prodotto vettoriale e calcolo della normale a un triangolo."
+            },
+            {
+              "type": "formula",
+              "latex": "\\[u \\cdot v = \\sum_i u_i v_i = \\|u\\|\\|v\\|\\cos\\theta, \\qquad \\|a \\times b\\| = \\|a\\|\\|b\\||\\sin\\theta|\\]"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[n = \\frac{(B-A)\\times(C-A)}{\\|(B-A)\\times(C-A)\\|}\\]"
+            },
+            {
+              "type": "example",
+              "title": "Esempio guidato",
+              "text": "`A=(0,0,0), B=(2,0,0), C=(0,3,0)` ⇒ `B-A=(2,0,0)`, `C-A=(0,3,0)`, `n*=(0,0,6)`, normale unitaria `n=(0,0,1)`."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Uno spazio vettoriale ammette somma e moltiplicazione per scalare. Il prodotto scalare misura l'allineamento angolare; il vettoriale fornisce una direzione perpendicolare. La normale unitaria del triangolo è ((B − A) × (C − A))/∥(B − A) × (C − A)∥."
+            }
+          ]
+        },
+        {
+          "id": "d6",
+          "title": "6. Spazi affini, coordinate omogenee e trasformazioni",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Traccia:** Spazio affine, coordinate omogenee, matrici di traslazione/rotazione/scalatura e ordine di composizione."
+            },
+            {
+              "type": "text",
+              "text": "Uno spazio affine distingue **punti** (`w=1`) e **vettori** (`w=0`). Operazioni: `punto - punto = vettore`, `punto + vettore = punto`, `vettore + vettore = vettore`. Le coordinate omogenee permettono di esprimere anche la traslazione come prodotto matriciale."
+            },
+            {
+              "type": "formula",
+              "latex": "\\[T = \\begin{pmatrix}1&0&dx\\\\0&1&dy\\\\0&0&1\\end{pmatrix},\\quad R(\\theta)=\\begin{pmatrix}\\cos\\theta&-\\sin\\theta&0\\\\\\sin\\theta&\\cos\\theta&0\\\\0&0&1\\end{pmatrix},\\quad S=\\begin{pmatrix}s_x&0&0\\\\0&s_y&0\\\\0&0&1\\end{pmatrix}\\]"
+            },
+            {
+              "type": "example",
+              "title": "Esempio guidato",
+              "text": "`P=(1,0)`: prima ruota di 90° `(0,1)` poi trasla di `(2,0)` ⇒ `(2,1)`. Se trasli prima `(3,0)` e poi ruoti ⇒ `(0,3)`. Quindi `T R P ≠ R T P`."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Uno spazio affine distingue punti e vettori; in coordinate omogenee i punti hanno w = 1 e i vettori w = 0. Traslazione, rotazione e scala diventano matrici componibili. L'ordine conta: T R S agisce prima con S, poi R, poi T."
+            }
+          ]
+        },
+        {
+          "id": "d7",
+          "title": "7. Coordinate baricentriche e convessità",
+          "blocks": [
+            {
+              "type": "formula",
+              "latex": "\\[P = \\alpha A + \\beta B + \\gamma C, \\qquad \\alpha + \\beta + \\gamma = 1\\]"
+            },
+            {
+              "type": "text",
+              "text": "**Appartenenza:** tutti i pesi `> 0` ⇒ interno; tutti `≥ 0` e almeno uno `0` ⇒ bordo; almeno uno `< 0` ⇒ esterno. **Combinazione convessa:** combinazione affine con pesi `≥ 0` e somma `1`. **Convex hull:** il più piccolo insieme convesso che contiene tutti i punti dati."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Un punto nel piano di un triangolo è P = αA + βB + γC, con pesi che sommano a 1. È interno se tutti i pesi sono positivi; sul bordo se almeno uno è nullo e nessuno è negativo. Il convex hull è l'insieme di tutte le combinazioni con pesi non negativi."
+            }
+          ]
+        },
+        {
+          "id": "d8",
+          "title": "8. Cambiamento di sistema di riferimento",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Un frame è costituito da origine `e` e base `u, v`. La matrice di cambio di riferimento contiene nelle prime colonne gli assi locali espressi nel sistema globale e nell'ultima colonna l'origine locale espressa nel sistema globale. **Model matrix** porta da locale a mondo; **View matrix** dal mondo alla camera."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Lo stesso punto cambia coordinate al cambiare dell'origine e della base. La matrice di cambio di riferimento contiene gli assi del frame locale e la sua origine espressi nel frame globale. Model porta gli oggetti nel mondo; View porta il mondo nel frame della camera."
+            }
+          ]
+        },
+        {
+          "id": "d9",
+          "title": "9. Sottosistema geometrico: Model, View, Projection",
+          "blocks": [
+            {
+              "type": "formula",
+              "latex": "\\[P_{clip} = P V M P_{local}, \\qquad x_{ndc}=\\frac{x_{clip}}{w_{clip}}, \\qquad x_s = x_0 + \\frac{x_{ndc}+1}{2}W\\]"
+            },
+            {
+              "type": "integration",
+              "title": "Integrazione teorica — non esplicitata nelle slide",
+              "text": "**Proiezione ortografica:** raggi paralleli, dimensione apparente costante con la distanza. **Proiezione prospettica:** raggi convergenti in un centro, dimensione proiettata proporzionale a `x/|z|`, gli oggetti lontani appaiono più piccoli."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "La catena è Local → World → View → Clip → NDC → Viewport. L'ortografica conserva le dimensioni apparenti rispetto alla distanza; la prospettica introduce l'effetto di profondità."
+            }
+          ]
+        },
+        {
+          "id": "d10",
+          "title": "10. Clipping e algoritmo di Cohen–Sutherland",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Outcode a 4 bit: `1000` sopra, `0100` sotto, `0010` destra, `0001` sinistra (`0000` interno). `OR == 0` ⇒ accetta; `AND != 0` ⇒ rigetta; altrimenti calcola intersezione parametrica `x(t) = x_0 + t(x_1-x_0)` e ripeti."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Il clipping conserva solo le porzioni visibili. Cohen–Sutherland assegna quattro bit agli estremi: OR pari a zero significa accettare, AND non nullo significa rifiutare, negli altri casi si interseca e aggiorna il segmento."
+            }
+          ]
+        },
+        {
+          "id": "d11",
+          "title": "11. Curve parametriche e condizioni di continuità",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Curva \\(C(t)=(x(t),y(t),z(t))\\), tangente \\(C'(t)\\), velocità \\(v(t)=\\|C'(t)\\|\\), regolare se \\(\\|C'(t)\\|>0\\). Lunghezza d'arco: \\(L(C)=\\int_a^b \\|C'(t)\\|\\,dt\\). Continuità: **G0/C0** (`A(b)=B(c)`), **G1** (`B'(c)=λA'(b), λ>0`), **C1** (`A'(b)=B'(c)`)."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Una curva parametrica è una funzione C(t); C'(t) è la tangente e la sua norma la velocità. La lunghezza è ∫∥C'(t)∥dt. G0/C0 condividono il punto; G1 ha tangenti concordi; C1 ha derivate identiche."
+            }
+          ]
+        },
+        {
+          "id": "d12",
+          "title": "12. Curve interpolanti di Hermite",
+          "blocks": [
+            {
+              "type": "formula",
+              "latex": "\\[C(t) = h_{00}(t)P_0 + h_{01}(t)P_1 + h_{10}(t)D_0 + h_{11}(t)D_1\\]"
+            },
+            {
+              "type": "text",
+              "text": "Su intervalli `[t_i, t_{i+1}]` con `Δ_i = t_{i+1}-t_i` e `s=(t-t_i)/Δ_i`, la continuità `C1` nei nodi è garantita condividendo `P_i` e `D_i` tra tratti adiacenti."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "La cubica di Hermite interpola due posizioni e due derivate con quattro funzioni base. Si ricava imponendo le condizioni a un polinomio di terzo grado. Una spline a tratti è C1 quando i tratti condividono nei nodi sia posizione sia derivata."
+            }
+          ]
+        },
+        {
+          "id": "d13",
+          "title": "13. Rasterizzazione di segmenti e circonferenze",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**DDA:** aggiorna con pendenza `m` in virgola mobile. **Bresenham segmenti:** variabile intera `d_0 = 2Δy - Δx` su punto medio tra `E` e `NE`. **Midpoint circonferenza:** `F(x,y) = x²+y²-R²=0`, `d_0 = 1-R`, calcola un ottante da `(0,R)` e completa gli altri 7 per simmetria."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "DDA aggiorna le coordinate con incrementi numerici; Bresenham sceglie i pixel con una variabile di decisione intera. Per la circonferenza il midpoint usa d0 = 1 − R e calcola un solo ottante, completando gli altri per simmetria."
+            }
+          ]
+        },
+        {
+          "id": "d14",
+          "title": "14. Rasterizzazione dei triangoli",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Si proiettano i vertici, si visita il bounding box e si valutano le 3 edge functions `E_0, E_1, E_2` al centro del pixel `(i+1/2, j+1/2)`. Con vertici antiorari, campione interno se tutte `≤ 0`. Le coordinate baricentriche interpolano colore, profondità, normali e UV (con correzione prospettica)."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Si proiettano i tre vertici, si visita il bounding box e si valutano le tre edge functions al centro del pixel. Se il campione è interno, i pesi baricentrici permettono di interpolare colore, profondità e altri attributi."
+            }
+          ]
+        },
+        {
+          "id": "d15",
+          "title": "15. Aliasing e anti-aliasing",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "L'aliasing nasce dal campionamento insufficiente di un segnale continuo (es. test al solo centro del pixel che ignora la copertura parziale), producendo scalettature e artefatti."
+            },
+            {
+              "type": "integration",
+              "title": "Integrazione teorica — non esplicitata nelle slide",
+              "text": "Tecniche: **SSAA** (renderizza a risoluzione più alta e combina più campioni: alta qualità, alto costo), **MSAA** (più campioni di copertura/profondità per pixel: ottimo sui bordi geometrici, meno costoso di SSAA), **FXAA** (filtro di post-processing rapido ed economico sui contorni ad alto contrasto, può sfocare dettagli sottili)."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "L'aliasing deriva da campionamento insufficiente e produce bordi a scalini e artefatti. SSAA usa molti campioni di rendering per pixel (alta qualità, alto costo); MSAA campiona più volte i bordi; FXAA filtra l'immagine finale (rapido, può sfocare)."
+            }
+          ]
+        },
+        {
+          "id": "d16",
+          "title": "16. Struttura di un'applicazione OpenGL",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Inizializzazione:** GLFW → finestra e contesto OpenGL → rendi corrente il contesto → **GLAD** (carica le funzioni OpenGL dopo la creazione del contesto) → shader, geometrie, scena. **GLM** gestisce vettori e matrici."
+            },
+            {
+              "type": "code",
+              "code": "while (!glfwWindowShouldClose(window)) {\n    // input e deltaTime\n    // game.update(deltaTime)\n    // renderer.beginFrame(); renderer.drawScene(scene);\n    glfwSwapBuffers(window);\n    glfwPollEvents();\n}"
+            }
+          ]
+        }
+      ],
+      "quizzes": [
+        {
+          "id": "q-parz-11-15",
+          "title": "Quiz Blocchi 11–15 (Curve, Hermite, Rasterizzazione, Aliasing)",
+          "description": "30 domande a scelta multipla tratte dai blocchi 11–15 del Parziale I.",
+          "questions": [
+            {
+              "q": "[Blocco 11] Quando una curva parametrica si definisce regolare?",
+              "options": [
+                "Quando è composta da segmenti rettilinei.",
+                "Quando la derivata è costante.",
+                "Quando è di classe C1 e il vettore derivata non si annulla mai.",
+                "Quando passa per l'origine."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 11] Qual è il significato geometrico di C'(t)?",
+              "options": [
+                "La distanza dall'origine.",
+                "Il vettore tangente alla curva.",
+                "La curvatura.",
+                "La lunghezza totale della curva."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 11] Qual è la relazione tra vettore tangente e velocità scalare?",
+              "options": [
+                "Sono sempre uguali.",
+                "La velocità è la prima componente del vettore tangente.",
+                "La velocità scalare è la norma del vettore tangente.",
+                "La velocità è il quadrato della norma."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 11] Che cosa rappresenta la lunghezza di un arco?",
+              "options": [
+                "La distanza euclidea tra gli estremi.",
+                "La lunghezza del percorso effettivamente seguito dalla curva.",
+                "La somma delle coordinate dei punti.",
+                "Il valore massimo del parametro."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 11] Che cosa garantisce G0?",
+              "options": [
+                "Derivate uguali.",
+                "Tangenti parallele.",
+                "Gli archi si incontrano nello stesso punto.",
+                "Stessa velocità."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 11] Che cosa garantisce G1?",
+              "options": [
+                "Derivate identiche.",
+                "Stessa lunghezza degli archi.",
+                "Tangenti concordi, con possibile differenza di modulo.",
+                "Soltanto continuità delle posizioni."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 11] Che cosa esprime C0?",
+              "options": [
+                "Coincidenza delle derivate prime.",
+                "Coincidenza delle derivate seconde.",
+                "Tangenti ortogonali.",
+                "Coincidenza delle posizioni al raccordo e continuità della funzione a tratti."
+              ],
+              "answer": 3
+            },
+            {
+              "q": "[Blocco 11] Che cosa esprime C1?",
+              "options": [
+                "Stesso punto e stessa derivata al raccordo.",
+                "Soltanto stesso punto.",
+                "Tangenti parallele ma di modulo diverso.",
+                "Stessa lunghezza dei due archi."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 11] Quale relazione è corretta?",
+              "options": [
+                "G1 implica sempre C1.",
+                "C1 non implica G1.",
+                "C1 implica G1 se le derivate sono non nulle.",
+                "G0 implica C1."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 11] Che cosa può accadere se due archi soddisfano G0 ma non G1?",
+              "options": [
+                "La curva diventa necessariamente chiusa.",
+                "La velocità diventa costante.",
+                "La lunghezza diventa nulla.",
+                "Può comparire uno spigolo."
+              ],
+              "answer": 3
+            },
+            {
+              "q": "[Blocco 12] Quali informazioni interpola una curva cubica di Hermite?",
+              "options": [
+                "Due posizioni e due derivate agli estremi.",
+                "Tre posizioni e una derivata.",
+                "Quattro posizioni senza vincoli sulle derivate.",
+                "Una posizione e tre derivate."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 12] Perché si utilizza un polinomio di grado al più tre?",
+              "options": [
+                "Perché una cubica può interpolare un numero qualsiasi di punti.",
+                "Perché deve soddisfare quattro condizioni indipendenti.",
+                "Perché le curve parametriche devono essere sempre cubiche.",
+                "Perché un polinomio quadratico non può avere derivate."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 12] Qual è il valore della funzione base h00(t)?",
+              "options": [
+                "-2t³ + 3t²",
+                "t³ - 2t² + t",
+                "2t³ - 3t² + 1",
+                "t³ - t²"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 12] Nella formula vettoriale di Hermite, quale ruolo svolgono D0 e D1?",
+              "options": [
+                "Definiscono le posizioni iniziale e finale.",
+                "Definiscono le derivate agli estremi.",
+                "Definiscono la lunghezza della curva.",
+                "Definiscono il numero di segmenti della curva."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 12] Come si garantisce la continuità parametrica C1 tra due tratti consecutivi?",
+              "options": [
+                "Facendo coincidere soltanto le posizioni.",
+                "Facendo coincidere soltanto le derivate seconde.",
+                "Facendo coincidere posizione e derivata nel nodo.",
+                "Utilizzando necessariamente lo stesso polinomio."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 13] Che cosa significa rasterizzare una primitiva geometrica?",
+              "options": [
+                "Trasformarla da coordinate locali a globali.",
+                "Convertirla in un insieme discreto di pixel.",
+                "Calcolarne la normale.",
+                "Trasformarla in una matrice di proiezione."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 13] Qual è il principio dell'algoritmo DDA per i segmenti?",
+              "options": [
+                "Utilizzare esclusivamente operazioni intere.",
+                "Aggiornare incrementalmente le coordinate usando la pendenza.",
+                "Calcolare tutti i pixel mediante prodotti vettoriali.",
+                "Selezionare i pixel attraverso le coordinate baricentriche."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 13] Qual è una caratteristica distintiva dell'algoritmo di Bresenham rispetto al DDA?",
+              "options": [
+                "Utilizza una variabile di decisione e può lavorare con aritmetica intera.",
+                "Richiede sempre numeri in virgola mobile.",
+                "Non utilizza la pendenza del segmento.",
+                "Disegna direttamente triangoli."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 13] Nel caso di Bresenham con 0 < m ≤ 1, quali sono i due pixel candidati a ogni passo?",
+              "options": [
+                "Nord e Sud.",
+                "Est e Nord-Est.",
+                "Ovest e Sud-Ovest.",
+                "Est e Sud-Est."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 13] Perché l'algoritmo midpoint per le circonferenze calcola un solo ottante?",
+              "options": [
+                "Perché gli altri punti non sono visibili.",
+                "Perché la circonferenza è definita solo nell'ottante positivo.",
+                "Perché può ricavare gli altri punti sfruttando la simmetria.",
+                "Perché il raggio viene dimezzato."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 14] Qual è lo scopo delle edge functions nella rasterizzazione di un triangolo?",
+              "options": [
+                "Calcolare la profondità dei vertici.",
+                "Determinare se un punto campione appartiene al triangolo.",
+                "Calcolare la matrice di trasformazione.",
+                "Stabilire il colore finale dello sfondo."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 14] Quante edge functions vengono utilizzate per verificare l'appartenenza di un punto a un triangolo?",
+              "options": [
+                "Una.",
+                "Due.",
+                "Tre.",
+                "Quattro."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 14] Nella convenzione delle slide, con vertici in senso antiorario, quando un campione è interno al triangolo?",
+              "options": [
+                "Quando tutte le edge functions sono positive.",
+                "Quando tutte le edge functions sono minori o uguali a zero.",
+                "Quando almeno una edge function è nulla.",
+                "Quando la somma è positiva."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 14] Perché nella rasterizzazione a campione singolo si considera generalmente il centro del pixel?",
+              "options": [
+                "Perché rappresenta il punto campione scelto per decidere se il pixel è interno.",
+                "Perché coincide con il centro geometrico del triangolo.",
+                "Perché calcola direttamente la normale.",
+                "Perché evita qualsiasi problema di aliasing."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 14] Un punto ha coordinate baricentriche (1/2, 1/4, 1/4) con vertici rosso, verde e blu. Qual è il colore interpolato?",
+              "options": [
+                "(1/4, 1/2, 1/4)",
+                "(1/2, 1/4, 1/4)",
+                "(1/3, 1/3, 1/3)",
+                "(1, 1, 1)"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 15] Da che cosa deriva principalmente l'aliasing?",
+              "options": [
+                "Dall'utilizzo di coordinate omogenee.",
+                "Dal campionamento insufficiente di un segnale visivo continuo.",
+                "Dall'utilizzo di più shader.",
+                "Dalla trasformazione in spazio mondo."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 15] Che cosa si intende per copertura parziale di un pixel?",
+              "options": [
+                "La quantità di memoria occupata dal pixel.",
+                "La frazione dell'area del pixel effettivamente coperta dalla primitiva.",
+                "Il numero di vertici condivisi.",
+                "La profondità del pixel."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 15] Qual è il principio della tecnica SSAA?",
+              "options": [
+                "Applicare un filtro ai bordi dopo il rendering.",
+                "Renderizzare a risoluzione maggiore e combinare più campioni per pixel finale.",
+                "Utilizzare un solo campione al centro.",
+                "Eliminare i frammenti trasparenti."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 15] Qual è la caratteristica principale di MSAA?",
+              "options": [
+                "Migliora soprattutto i bordi delle primitive usando più campioni.",
+                "Renderizza sempre l'intera scena a 4x.",
+                "Applica una sfocatura all'immagine finale.",
+                "Elimina ogni forma di aliasing."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 15] In che cosa consiste FXAA?",
+              "options": [
+                "In una tecnica che modifica la geometria dei triangoli.",
+                "In un filtro di post-processing che individua e smussa i contorni.",
+                "In un algoritmo per calcolare le normali.",
+                "In una tecnica che aumenta i vertici."
+              ],
+              "answer": 1
+            }
+          ]
+        },
+        {
+          "id": "q-parz-16-20",
+          "title": "Quiz Blocchi 16–20 (OpenGL, VAO/VBO/EBO, Shader, Input, Blending)",
+          "description": "25 domande a scelta multipla sui blocchi pratici OpenGL/GLSL (16–20).",
+          "questions": [
+            {
+              "q": "[Blocco 16] Qual è la sequenza corretta delle principali operazioni iniziali?",
+              "options": [
+                "Inizializzare GLAD, creare il contesto, inizializzare GLFW.",
+                "Inizializzare GLFW, creare finestra e contesto, rendere corrente il contesto, inizializzare GLAD.",
+                "Creare gli shader, inizializzare GLAD, creare la finestra.",
+                "Disegnare la scena, creare il contesto, inizializzare GLFW."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 16] Perché GLAD viene inizializzato dopo la creazione del contesto OpenGL?",
+              "options": [
+                "Perché deve poter caricare le funzioni OpenGL disponibili nel contesto.",
+                "Perché gestisce la creazione della finestra.",
+                "Perché serve solo dopo il primo rendering.",
+                "Perché sostituisce GLFW."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 16] Qual è il compito principale di GLFW?",
+              "options": [
+                "Gestire vettori e matrici.",
+                "Gestire finestra, contesto, input ed eventi.",
+                "Compilare i fragment shader.",
+                "Memorizzare i vertici nella GPU."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 16] Quale operazione viene normalmente eseguita a ogni iterazione del render loop?",
+              "options": [
+                "Inizializzare nuovamente GLFW.",
+                "Ricreare il contesto OpenGL.",
+                "Leggere input, aggiornare la scena e disegnare.",
+                "Ricompilare tutti gli shader."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 16] Qual è il ruolo principale di GLM?",
+              "options": [
+                "Gestione degli eventi.",
+                "Creazione e chiusura della finestra.",
+                "Fornire strutture e operazioni matematiche per vettori e matrici.",
+                "Trasferire i vertici alla GPU."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 17] Che cosa contiene principalmente un VBO?",
+              "options": [
+                "La configurazione degli attributi dei vertici.",
+                "I dati geometrici dei vertici, come posizioni e colori.",
+                "Gli indici dei triangoli.",
+                "Le matrici di proiezione."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 17] Qual è il compito di un VAO?",
+              "options": [
+                "Memorizzare i colori finali dei pixel.",
+                "Conservare la configurazione degli attributi e le associazioni ai buffer.",
+                "Gestire solo le trasformazioni delle istanze.",
+                "Memorizzare il codice GLSL."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 17] Che cosa contiene un EBO?",
+              "options": [
+                "Gli indici dei vertici da riutilizzare.",
+                "Le coordinate di texture di ogni pixel.",
+                "Le matrici di trasformazione.",
+                "I colori finali del framebuffer."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 17] Qual è la differenza tra glDrawArrays() e glDrawElements()?",
+              "options": [
+                "glDrawArrays() usa sempre un EBO.",
+                "glDrawArrays() scorre i vertici in ordine, glDrawElements() utilizza gli indici.",
+                "glDrawArrays() disegna solo punti.",
+                "Nessuna differenza."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 17] Qual è la differenza tra Geometry e GeometryInstance?",
+              "options": [
+                "Geometry contiene la forma, GeometryInstance rappresenta una sua occorrenza con trasformazione e visibilità.",
+                "Geometry gestisce gli input.",
+                "Geometry contiene la camera.",
+                "Geometry disegna i pixel."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 18] In quale linguaggio vengono scritti gli shader utilizzati negli esempi del corso?",
+              "options": [
+                "Java.",
+                "C++.",
+                "GLSL.",
+                "Python."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 18] Qual è il compito principale del vertex shader?",
+              "options": [
+                "Elaborare i vertici e determinarne la posizione trasformata.",
+                "Gestire gli eventi di tastiera.",
+                "Calcolare direttamente il colore di ogni pixel.",
+                "Creare la finestra."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 18] Qual è il compito principale del fragment shader?",
+              "options": [
+                "Aggiornare la posizione degli oggetti.",
+                "Determinare il colore del frammento.",
+                "Caricare i dati del VBO.",
+                "Gestire le matrici della CPU."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 18] Che cosa caratterizza una variabile uniform?",
+              "options": [
+                "Parametro fornito dalla CPU allo shader e condiviso dai vertici nella stessa draw call.",
+                "Attributo che cambia per ogni vertice.",
+                "Variabile solo C++.",
+                "Contiene solo un colore."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 18] A che cosa può servire una uniform chiamata uTime?",
+              "options": [
+                "Memorizzare gli indici dei vertici.",
+                "Comunicare allo shader il tempo corrente per realizzare animazioni.",
+                "Determinare il numero di triangoli.",
+                "Creare una nuova finestra."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 19] Quale funzione GLFW permette di verificare lo stato corrente di un tasto?",
+              "options": [
+                "glDrawArrays().",
+                "glfwGetKey().",
+                "glfwSwapBuffers().",
+                "glVertexAttribPointer()."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 19] Qual è la differenza principale tra polling e callback?",
+              "options": [
+                "Il polling controlla lo stato dei tasti, mentre la callback viene richiamata al verificarsi di un evento.",
+                "Il polling gestisce solo il mouse.",
+                "Il polling viene eseguito dalla GPU.",
+                "Nessuna differenza."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 19] Quale funzione registra una callback per gli eventi della tastiera?",
+              "options": [
+                "glfwGetKeyCallback().",
+                "glfwSetKeyCallback().",
+                "glfwPollKey().",
+                "glEnableKeyCallback()."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 19] Quale classe è principalmente responsabile dello stato logico, del movimento e delle collisioni?",
+              "options": [
+                "Renderer.",
+                "Geometry.",
+                "Game.",
+                "Shader."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 19] Nel progetto, quale componente si occupa principalmente di disegnare la scena?",
+              "options": [
+                "Input.",
+                "Renderer.",
+                "Game.",
+                "MeshData."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 20] Da quali componenti è formato il modello RGB?",
+              "options": [
+                "Rosso, verde e blu.",
+                "Rosso, giallo e blu.",
+                "Nero, bianco e grigio.",
+                "Rosso, verde e alpha."
+              ],
+              "answer": 0
+            },
+            {
+              "q": "[Blocco 20] Che cosa rappresenta generalmente il canale alpha?",
+              "options": [
+                "La profondità dell'oggetto.",
+                "L'opacità o il grado di trasparenza.",
+                "La luminosità.",
+                "La distanza dalla camera."
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 20] Nel modello descritto, che cosa indicano i valori alpha pari a 0 e 1?",
+              "options": [
+                "0 opacità completa, 1 trasparenza completa.",
+                "Entrambi trasparenza.",
+                "0 indica trasparenza completa, 1 opacità completa.",
+                "Entrambi opacità."
+              ],
+              "answer": 2
+            },
+            {
+              "q": "[Blocco 20] Qual è la formula del blending standard con alpha non premoltiplicato?",
+              "options": [
+                "Cout = Cs + Cd",
+                "Cout = αs Cs + (1 − αs) Cd",
+                "Cout = αs Cd + (1 − αs) Cs",
+                "Cout = Cs − Cd"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "[Blocco 20] Quale configurazione abilita il blending standard descritto nella dispensa?",
+              "options": [
+                "glEnable(GL_DEPTH_TEST) e glDrawArrays().",
+                "glEnable(GL_BLEND) e glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA).",
+                "glEnable(GL_CULL_FACE) e glBlendFunc(GL_ONE, GL_ZERO).",
+                "glEnable(GL_SCISSOR_TEST) e glClear()."
+              ],
+              "answer": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "astro-miner",
+      "badge": "Progetto I • Fasi 1–8",
+      "badgeColor": "emerald",
+      "title": "Astro-Miner: Cosmic Coin Rush",
+      "subtitle": "Architettura C++17 / OpenGL 3.3, MeshData/Geometry, Shader/Texture, Transform/Player, Collisioni, Particelle & Checklist.",
+      "note": "Quaderno di studio Fasi 1–8 con tracce orali, test Fase 2 e 3, registro delle precisazioni sui sorgenti e checklist interattiva salvata nel browser.",
+      "sections": [
+        {
+          "id": "f1",
+          "title": "Fase 1 — Visione generale",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Astro-Miner 2D: Cosmic Coin Rush** è un gioco 2D in C++17 e OpenGL 3.3 Core Profile (GLFW, GLAD, GLM, GLSL, Dear ImGui, `stb_image`). Segue il principio di **Separation of Concerns**: logica di gioco separata da generazione geometrie e buffer GPU."
+            },
+            {
+              "type": "formula",
+              "latex": "\\[\\Delta t = \\min(t_{current} - t_{last}, 0.05)\\]"
+            },
+            {
+              "type": "text",
+              "text": "Il clamp di `deltaTime` a `0.05s` evita avanzamenti eccessivi dopo un frame lento e rende il movimento indipendente dal frame rate."
+            }
+          ]
+        },
+        {
+          "id": "f2",
+          "title": "Fase 2 — Architettura e relazioni tra classi",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "`main.cpp` inizializza GLFW/GLAD/finestra e coordina il game loop. `GameWorld` orchestra i sottosistemi e gestisce la **FSM (Finite State Machine)** con stati `PLAYING`, `LEVEL_CLEARED_HURRA` e `GAME_OVER`."
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Classe",
+                "Responsabilità"
+              ],
+              "rows": [
+                [
+                  "Player",
+                  "Stato e comportamento della navicella"
+                ],
+                [
+                  "AsteroidManager",
+                  "Asteroidi, geometria condivisa e istanze"
+                ],
+                [
+                  "CollectibleManager",
+                  "Monete e oggetti raccoglibili"
+                ],
+                [
+                  "HermiteManager",
+                  "Drone e Warp Gate (curve di Hermite)"
+                ],
+                [
+                  "LaserManager / HazardManager",
+                  "Proiettili laser del player e pericoli ostili"
+                ],
+                [
+                  "ParticleSystem / BackgroundRenderer",
+                  "Effetti particellari e sfondo procedurale"
+                ],
+                [
+                  "ShapeGenerator / MeshData / Geometry",
+                  "Generazione forme, dati CPU e buffer VAO/VBO GPU"
+                ]
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Una **Geometry** contiene i dati condivisibili in GPU; le **istanze** riutilizzano la stessa mesh variando posizione, rotazione, scala e Model Matrix."
+            }
+          ]
+        },
+        {
+          "id": "f3",
+          "title": "Fase 3 — MeshData, ShapeGenerator e Geometry",
+          "blocks": [
+            {
+              "type": "code",
+              "code": "ShapeGenerator (calcola forma) -> MeshData (RAM CPU) -> Geometry::setData() -> Geometry::upload() (VAO/VBO) -> GPU -> Geometry::draw() (glDrawArrays)"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Concetto",
+                "Ruolo"
+              ],
+              "rows": [
+                [
+                  "ShapeGenerator",
+                  "Factory statica CPU che genera forme (triangolo, rettangolo 6 vertici GL_TRIANGLES, moneta GL_TRIANGLES, cerchio GL_TRIANGLE_FAN)"
+                ],
+                [
+                  "MeshData",
+                  "Struct CPU con std::vector<glm::vec3> positions, colors e primitiveType"
+                ],
+                [
+                  "Geometry",
+                  "Gestisce handle OpenGL (VAO, VBO posizioni/colori), upload (glBufferData), update (glBufferSubData), draw (glDrawArrays)"
+                ],
+                [
+                  "RAII & Move",
+                  "Disabilita copia (evita double-free degli handle OpenGL), abilita move semantics e rilascia in destroy()"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "f4",
+          "title": "Fase 4 — Shader, ShaderMaker e Texture",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "`ShaderMaker` legge, compila e linka `.vert` e `.frag` in un Program ID. `Shader` incapsula il programma e imposta gli `uniform` (`model`, `projection`, `uTime`, `uColorTint`). Nella snapshot sono presenti tre programmi: `background`, `basic` e `texture`."
+            },
+            {
+              "type": "text",
+              "text": "`Texture` usa `stb_image` (con flip verticale), `GL_LINEAR` e `GL_CLAMP_TO_EDGE`, caricando i pixel con `glTexImage2D`. Il cupolino usa una maschera ellittica nel Fragment Shader con `discard` e `smoothstep`."
+            }
+          ]
+        },
+        {
+          "id": "f5",
+          "title": "Fase 5 — Transform e Player (modellazione gerarchica)",
+          "blocks": [
+            {
+              "type": "formula",
+              "latex": "\\[M = T \\cdot R \\cdot S, \\qquad M_{\\text{parte, mondo}} = M_{\\text{player}} \\cdot M_{\\text{parte, locale}}\\]"
+            },
+            {
+              "type": "text",
+              "text": "Le parti della navicella (ali, cannoni, cabina) sono definite nel frame locale del player. La riflessione speculare dell'ala usa scala negativa `S(-1, 1, 1)` (attenzione al winding se si usa face culling). `Player::update` sposta direttamente la posizione con direzione, velocità e `dt`."
+            }
+          ]
+        },
+        {
+          "id": "f6",
+          "title": "Fase 6 — Asteroidi, monete e oggetti di Hermite",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "**Asteroidi:** geometria condivisa, generazione progressiva nella snapshot (4, 6, 8, max 9). **Monete:** rotazione pseudo-3D con `s_x(t) = s_base |cos(ωt)|` e oscillazione verticale calcolata lato CPU in `Collectible.cpp` (non da `coin.vert`)."
+            },
+            {
+              "type": "text",
+              "text": "**Hermite & Drone:** profilo geometrico di Hermite vs traiettoria temporale a figura di otto (`x = x_0 + A cos(ωt)`, `y = y_0 + B sin(2ωt)`)."
+            }
+          ]
+        },
+        {
+          "id": "f7",
+          "title": "Fase 7 — Collisioni, laser e pericoli",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "**Circle vs Circle:** `(c_1-c_2)·(c_1-c_2) ≤ (r_1+r_2)²` (evita la radice quadrata).",
+                "**AABB vs AABB:** sovrapposizione degli intervalli sia su X sia su Y.",
+                "**Circle vs AABB:** `p = clamp(c, box_min, box_max)` e `||c-p||² ≤ r²`."
+              ]
+            },
+            {
+              "type": "text",
+              "text": "`LaserManager.cpp` imposta velocità laser **720 px/s** (nella snapshot verificata). La rimozione dei proiettili fuori scena è un controllo software di validità, diverso dal clipping geometrico hardware della pipeline."
+            }
+          ]
+        },
+        {
+          "id": "f8",
+          "title": "Fase 8 — ParticleSystem, BackgroundRenderer e main",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "`ParticleSystem` aggiorna posizione `p += v Δt`, attrito viscoso `v *= (1 - γ Δt)` e dissolvenza alpha proporzionale alla vita residua (rimozione in `.cpp` tramite ciclo indicizzato con `vector::erase`)."
+            },
+            {
+              "type": "formula",
+              "latex": "\\[C_{out} = \\alpha_s C_s + (1 - \\alpha_s) C_d\\]"
+            },
+            {
+              "type": "text",
+              "text": "Blending standard: `glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);`. `BackgroundRenderer` disegna un quad in NDC (`gl_Position = vec4(aPos, 0.0, 1.0)`) con sfondo stellare procedurale nel Fragment Shader."
+            }
+          ]
+        },
+        {
+          "id": "precisazioni",
+          "title": "Registro delle precisazioni per l'orale",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Tema",
+                "Formulazione coerente con la snapshot"
+              ],
+              "rows": [
+                [
+                  "Programmi shader",
+                  "Presenti background, basic e texture (alcuni testi citano solo due)"
+                ],
+                [
+                  "coin.vert",
+                  "Presente come file, ma oscillazione calcolata lato CPU in Collectible.cpp"
+                ],
+                [
+                  "Velocità laser",
+                  "720 px/s in LaserManager.cpp (guida cita anche 950 px/s)"
+                ],
+                [
+                  "Numero asteroidi",
+                  "4, 6, 8 e max 9 secondo il livello"
+                ],
+                [
+                  "Movimento Player",
+                  "update() sposta direttamente con direzione, velocità e dt"
+                ],
+                [
+                  "Particelle",
+                  "Commento header cita Erase-Remove; .cpp usa ciclo con vector::erase"
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "quizzes": [
+        {
+          "id": "q-astro-f2",
+          "title": "Test Fase 2 — Architettura Astro-Miner (10 domande)",
+          "description": "Verifica sulle responsabilità delle classi e sull'architettura del gioco.",
+          "questions": [
+            {
+              "q": "Qual è la responsabilità principale di main.cpp?",
+              "options": [
+                "Gestire tutte le collisioni",
+                "Gestire l'avvio e il game loop",
+                "Generare le geometrie",
+                "Compilare gli shader"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è il ruolo di GameWorld?",
+              "options": [
+                "Coordinare i sottosistemi e lo stato della partita",
+                "Gestire esclusivamente la navicella",
+                "Caricare esclusivamente le texture",
+                "Disegnare soltanto lo sfondo"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quale classe gestisce la geometria condivisa degli asteroidi?",
+              "options": [
+                "Player",
+                "ParticleSystem",
+                "AsteroidManager",
+                "ShaderMaker"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Qual è la differenza tra ShapeGenerator e Geometry?",
+              "options": [
+                "Sono due nomi per la stessa classe",
+                "Il primo genera dati geometrici, il secondo gestisce la geometria GPU",
+                "Il primo compila shader, il secondo genera texture",
+                "Geometry gestisce le collisioni"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Che cosa succede quando un laser colpisce un asteroide?",
+              "options": [
+                "main.cpp genera direttamente l'esplosione",
+                "ShaderMaker disattiva l'asteroide",
+                "LaserManager interagisce con AsteroidManager e ParticleSystem",
+                "CollectibleManager crea una moneta"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "A cosa serve ParticleSystem nell'architettura?",
+              "options": [
+                "A gestire solo il movimento del giocatore",
+                "A centralizzare la generazione e gestione degli effetti particellari",
+                "A compilare gli shader delle particelle",
+                "A verificare tutte le collisioni"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quale classe gestisce il drone e il Warp Gate?",
+              "options": [
+                "HermiteManager",
+                "HazardManager",
+                "LaserManager",
+                "BackgroundRenderer"
+              ],
+              "answer": 0,
+              "explanation": "HermiteManager gestisce drone, Warp Gate ed elementi Hermite; BackgroundRenderer disegna lo sfondo."
+            },
+            {
+              "q": "Che cosa rappresenta la FSM di GameWorld?",
+              "options": [
+                "La sequenza di compilazione degli shader",
+                "La gestione dei buffer OpenGL",
+                "I possibili stati della partita",
+                "La struttura delle geometrie"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Perché gli asteroidi condividono una Geometry?",
+              "options": [
+                "Perché hanno tutti la stessa posizione",
+                "Per evitare di caricare una geometria identica per ogni istanza",
+                "Perché non hanno una Model Matrix",
+                "Perché non vengono disegnati dalla GPU"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quale descrizione di ShaderMaker e Shader è corretta?",
+              "options": [
+                "ShaderMaker gestisce le collisioni, Shader le geometrie",
+                "ShaderMaker compila e collega gli shader; Shader gestisce il programma utilizzabile",
+                "ShaderMaker disegna, Shader genera i vertici",
+                "Entrambi gestiscono solo texture"
+              ],
+              "answer": 1
+            }
+          ]
+        },
+        {
+          "id": "q-astro-f3",
+          "title": "Test Fase 3 — MeshData, ShapeGenerator e Geometry (10 domande)",
+          "description": "Verifica su buffer CPU/GPU, primitive e gestione risorse RAII.",
+          "questions": [
+            {
+              "q": "Qual è il compito di MeshData?",
+              "options": [
+                "Gestire direttamente le risorse GPU",
+                "Contenere posizioni, colori e tipo di primitiva lato CPU",
+                "Compilare il Vertex Shader",
+                "Applicare la Model Matrix"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Quale classe genera matematicamente le forme?",
+              "options": [
+                "Geometry",
+                "MeshData",
+                "ShapeGenerator",
+                "ShaderMaker"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Che cosa contiene un VBO?",
+              "options": [
+                "La configurazione degli attributi",
+                "I dati dei vertici",
+                "La Model Matrix",
+                "Il programma shader"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è il compito del VAO?",
+              "options": [
+                "Memorizzare i colori dei pixel",
+                "Generare triangoli",
+                "Registrare la configurazione degli attributi dei vertici",
+                "Trasferire dati dalla CPU alla GPU"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Quanti vertici vengono inseriti da createRectangle()?",
+              "options": [
+                "3",
+                "4",
+                "6",
+                "8"
+              ],
+              "answer": 2,
+              "explanation": "Il rettangolo è triangolato in due triangoli con GL_TRIANGLES: 3 + 3 = 6 vertici."
+            },
+            {
+              "q": "Quale primitiva utilizza createCircle()?",
+              "options": [
+                "GL_POINTS",
+                "GL_TRIANGLES",
+                "GL_LINES",
+                "GL_TRIANGLE_FAN"
+              ],
+              "answer": 3
+            },
+            {
+              "q": "Quale primitiva utilizza createCoin()?",
+              "options": [
+                "GL_TRIANGLES",
+                "GL_TRIANGLE_FAN",
+                "GL_POINTS",
+                "GL_LINE_STRIP"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Che cosa fa glBufferData() in upload()?",
+              "options": [
+                "Disegna la geometria",
+                "Trasferisce i dati nel buffer GPU",
+                "Compila gli shader",
+                "Calcola le coordinate polari"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Che cosa fa glDrawArrays()?",
+              "options": [
+                "Configura gli attributi",
+                "Libera il VAO",
+                "Emette la draw call usando primitiva e numero di vertici",
+                "Aggiorna i colori CPU"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Perché Geometry vieta la copia ma permette il movimento?",
+              "options": [
+                "Per ridurre il numero di vertici",
+                "Per evitare la duplicazione degli handle GPU e trasferirne la proprietà",
+                "Per impedire l'uso di GL_TRIANGLES",
+                "Per evitare la compilazione degli shader"
+              ],
+              "answer": 1
+            }
+          ]
+        }
+      ],
+      "checklist": [
+        {
+          "group": "Fase 1 — Visione generale",
+          "items": [
+            "So descrivere il gioco e il suo obiettivo.",
+            "So elencare stack e librerie principali.",
+            "So distinguere responsabilità CPU e GPU.",
+            "So ricostruire le fasi principali di un frame.",
+            "So spiegare il ruolo di deltaTime."
+          ]
+        },
+        {
+          "group": "Fase 2 — Architettura",
+          "items": [
+            "So spiegare il ruolo di main.cpp e GameWorld.",
+            "So distinguere i manager di gameplay.",
+            "So descrivere la FSM.",
+            "So spiegare geometria condivisa e istanze.",
+            "So descrivere un flusso di interazione tra manager."
+          ]
+        },
+        {
+          "group": "Fase 3 — Geometria e GPU",
+          "items": [
+            "So distinguere ShapeGenerator, MeshData e Geometry.",
+            "So distinguere RAM e VRAM, VBO e VAO.",
+            "So spiegare setData(), upload(), glBufferData() e glBufferSubData().",
+            "So spiegare glVertexAttribPointer() e glDrawArrays().",
+            "So distinguere GL_TRIANGLES e GL_TRIANGLE_FAN.",
+            "So spiegare RAII e move semantics in Geometry."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "curve-bezier",
+      "badge": "Nuovo Argomento • Parte II",
+      "badgeColor": "amber",
+      "title": "Curve di Bézier & de Casteljau",
+      "subtitle": "Polinomi di Bernstein, proprietà geometriche, algoritmo di de Casteljau, suddivisione e raccordi C0/C1/G1.",
+      "note": "Generato dalle slide ufficiali modellazione geometrica/CurveBezier.pdf (91 slide) nello stesso formato di studio dei tuoi quaderni. Puoi sperimentare dal vivo nel Playground!",
+      "relatedPdf": "modellazione geometrica/CurveBezier.pdf",
+      "playgroundUrl": "playground/index.html",
+      "sections": [
+        {
+          "id": "bz-idea",
+          "title": "1. Da Hermite a Bézier e Poligono di Controllo",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Mentre nelle cubiche di Hermite si specificano due estremi e due vettori tangenti espliciti, nelle **curve di Bézier** (Pierre Bézier per Renault, Paul de Casteljau per Citroën) si assegnano soltanto **punti di controllo** \\(P_0, \\dots, P_n\\)."
+            },
+            {
+              "type": "list",
+              "items": [
+                "Gli estremi \\(P_0\\) e \\(P_n\\) sono **interpolati** (la curva passa per essi).",
+                "I punti interni \\(P_1, \\dots, P_{n-1}\\) in generale sono **approssimati** (non attraversati), ma guidano la forma della curva.",
+                "I segmenti \\(P_i P_{i+1}\\) formano il **poligono di controllo**; i lati estremi \\(P_0P_1\\) e \\(P_{n-1}P_n\\) orientano le tangenti agli estremi."
+              ]
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Una curva di Bézier di grado n è definita da n+1 punti di controllo: interpola il primo e l'ultimo punto, approssima quelli interni e le tangenti agli estremi sono determinate dal primo e dall'ultimo lato del poligono di controllo."
+            }
+          ]
+        },
+        {
+          "id": "bz-bernstein",
+          "title": "2. Polinomi di Bernstein e Forma Esplicita",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Una curva di Bézier di grado `n` si esprime nella **base di Bernstein** per \\(t \\in [0, 1]\\):"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[C(t) = \\sum_{i=0}^{n} P_i B_{i,n}(t), \\qquad B_{i,n}(t) = \\binom{n}{i}(1-t)^{n-i}t^i\\]"
+            },
+            {
+              "type": "list",
+              "items": [
+                "**Grado 1 (lineare):** \\(B_{0,1}=1-t,\\; B_{1,1}=t\\) → segmento \\(\\operatorname{Lerp}(t, P_0, P_1)\\).",
+                "**Grado 2 (quadratica):** \\(B_{0,2}=(1-t)^2,\\; B_{1,2}=2t(1-t),\\; B_{2,2}=t^2\\).",
+                "**Grado 3 (cubica):** \\(B_{0,3}=(1-t)^3,\\; B_{1,3}=3t(1-t)^2,\\; B_{2,3}=3t^2(1-t),\\; B_{3,3}=t^3\\)."
+              ],
+              "title": "Casi notevoli"
+            },
+            {
+              "type": "text",
+              "text": "**Ricorrenza dei polinomi di Bernstein:** \\(B_{i,n}(t) = (1-t)B_{i,n-1}(t) + t B_{i-1,n-1}(t)\\) con \\(B_{0,0}=1\\) e \\(B_{i,n}=0\\) per indici esterni a \\(0,\\dots,n\\)."
+            }
+          ]
+        },
+        {
+          "id": "bz-prop",
+          "title": "3. Proprietà Geometriche Fondamentali",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Proprietà",
+                "Significato"
+              ],
+              "rows": [
+                [
+                  "Non negatività",
+                  "B_{i,n}(t) ≥ 0 per t ∈ [0,1]: nessun peso negativo sui punti di controllo."
+                ],
+                [
+                  "Partizione dell'unità",
+                  "∑_{i=0}^n B_{i,n}(t) = (t + (1-t))^n = 1: la curva è combinazione convessa."
+                ],
+                [
+                  "Inviluppo convesso (Convex Hull)",
+                  "La curva è interamente contenuta nell'inviluppo convesso dei suoi punti di controllo."
+                ],
+                [
+                  "Precisione lineare",
+                  "Se tutti i punti di controllo sono allineati, la curva giace sulla stessa retta."
+                ],
+                [
+                  "Variation Diminishing",
+                  "Una retta interseca la curva non più volte di quanto intersechi il poligono di controllo."
+                ],
+                [
+                  "Invarianza affine",
+                  "Trasformare la curva con una trasformazione affine A equivale a trasformare i soli punti di controllo."
+                ],
+                [
+                  "Controllo globale (limite)",
+                  "Poiché B_{j,n}(t) > 0 su tutto (0,1), spostare un punto interno modifica l'intera curva."
+                ]
+              ]
+            },
+            {
+              "type": "text",
+              "text": "**Derivata e tangenti agli estremi:** usando \\(B'_{i,n}(t) = n(B_{i-1,n-1}(t) - B_{i,n-1}(t))\\), la derivata è ancora una curva di Bézier di grado `n-1`:"
+            },
+            {
+              "type": "formula",
+              "latex": "\\[C'(t) = n\\sum_{i=0}^{n-1}(P_{i+1}-P_i)B_{i,n-1}(t) \\implies C'(0)=n(P_1-P_0),\\quad C'(1)=n(P_n-P_{n-1})\\]"
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "I polinomi di Bernstein sono non negativi e sommano a 1, quindi la curva sta sempre nel convex hull dei punti di controllo, è invariante per trasformazioni affini e gode della proprietà variation diminishing. Le tangenti agli estremi sono n(P1-P0) e n(Pn-Pn-1)."
+            }
+          ]
+        },
+        {
+          "id": "bz-casteljau",
+          "title": "4. Algoritmo di de Casteljau e Suddivisione",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "L'algoritmo di de Casteljau valuta \\(C(t)\\) usando **soltanto interpolazioni lineari ripetute (LERP)**, risultando numericamente più stabile della valutazione diretta (analogo geometrico dello schema di Horner)."
+            },
+            {
+              "type": "formula",
+              "latex": "\\[P_i^{(0)} = P_i, \\qquad P_i^{(j)} = (1-t)P_i^{(j-1)} + t P_{i+1}^{(j-1)}, \\qquad j=1,\\dots,n,\\; i=0,\\dots,n-j\\]"
+            },
+            {
+              "type": "code",
+              "code": "Q[i] = P[i]   (i = 0, ..., n)\nfor j = 1, ..., n:\n    for i = 0, ..., n - j:\n        Q[i] = (1 - t) * Q[i] + t * Q[i + 1]\nreturn Q[0]"
+            },
+            {
+              "type": "text",
+              "text": "**Complessità:** al livello `j` si calcolano `n-j+1` punti, quindi \\(\\sum_{j=1}^n (n-j+1) = \\frac{n(n+1)}{2}\\) LERP: costo temporale **\\(O(n^2)\\)** e memoria **\\(O(n)\\)** in-place."
+            },
+            {
+              "type": "text",
+              "text": "**Suddivisione della curva in `t_0`:** i punti sul bordo sinistro dell'albero \\(P_0^{(0)}, P_0^{(1)}, \\dots, P_0^{(n)}\\) formano la sottocurva sinistra (`[0, t_0]`); i punti sul bordo destro \\(P_0^{(n)}, P_1^{(n-1)}, \\dots, P_n^{(0)}\\) formano la sottocurva destra (`[t_0, 1]`). Entrambe sono curve di Bézier dello stesso grado `n` (utile per suddivisione adattiva con criterio di piattezza e ricerca intersezioni)."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "de Casteljau calcola C(t) tramite n livelli di interpolazioni lineari ripetute in tempo O(n²) e spazio O(n). I lati sinistro e destro del triangolo di de Casteljau forniscono esattamente i punti di controllo delle due sottocurve di Bézier."
+            }
+          ]
+        },
+        {
+          "id": "bz-raccordi",
+          "title": "5. Curve di Bézier a tratti: Raccordi C0, C1 e G1",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Aumentare il grado di una singola curva aumenta il costo e rende il controllo globale. Per forme complesse conviene raccordare più archi cubici \\(A(t)\\) e \\(B(t)\\) su `[0,1]` con punti di controllo \\(P_0,\\dots,P_3\\) e \\(Q_0,\\dots,Q_3\\):"
+            },
+            {
+              "type": "list",
+              "items": [
+                "**Continuità C0 (posizione):** \\(A(1) = B(0) \\iff P_3 = Q_0\\).",
+                "**Continuità C1 (derivata parametrica):** oltre a `C0`, \\(A'(1) = B'(0) \\iff 3(P_3-P_2) = 3(Q_1-Q_0) \\iff P_3 - P_2 = Q_1 - Q_0\\) (stesso vettore tangente: direzione, verso e lunghezza uguali; `P3` è il punto medio tra `P2` e `Q1`).",
+                "**Continuità G1 (tangente geometrica):** \\(A'(1) = \\lambda B'(0)\\) con \\(\\lambda > 0\\) (stessa direzione e verso, ma lunghezze anche diverse; condizione più debole di `C1`)."
+              ]
+            },
+            {
+              "type": "example",
+              "title": "Esempio guidato",
+              "text": "Se `P2=(2,3)`, `P3=Q0=(4,3)`, per avere continuità `C1` su `[0,1]` serve `Q1 - Q0 = P3 - P2 = (2,0)`, quindi `Q1 = (6,3)`. Se invece scegliamo `Q1 = (5,3)`, `Q1-Q0 = (1,0)` è parallelo e concorde a `(2,0)`: raccordo `G1`, non `C1`."
+            },
+            {
+              "type": "sintesi",
+              "title": "Risposta riassuntiva — da ripetere",
+              "text": "Per raccordare due cubiche di Bézier su [0,1]: C0 richiede P3=Q0; C1 richiede P3-P2 = Q1-Q0 (P3 punto medio); G1 richiede tangenti parallele e concordi (stessa direzione e verso, modulo anche diverso)."
+            }
+          ]
+        }
+      ],
+      "quizzes": [
+        {
+          "id": "q-bezier-mc",
+          "title": "Test Curve di Bézier (15 Scelta Multipla + 10 Vero/Falso)",
+          "description": "Quiz completo sulle slide CurveBezier.pdf: Bernstein, proprietà, de Casteljau, complessità e raccordi.",
+          "questions": [
+            {
+              "q": "Quanti punti di controllo definiscono una curva di Bézier di grado n?",
+              "options": [
+                "n - 1",
+                "n",
+                "n + 1",
+                "2n"
+              ],
+              "answer": 2
+            },
+            {
+              "q": "Quali punti di controllo sono generalmente interpolati da una curva di Bézier?",
+              "options": [
+                "Tutti i punti di controllo",
+                "Solo il primo P0 e l'ultimo Pn",
+                "Solo i punti interni",
+                "Nessun punto"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Come sono orientate le tangenti agli estremi C'(0) e C'(1) di una curva di Bézier di grado n?",
+              "options": [
+                "n(P1 - P0) e n(Pn - Pn-1)",
+                "P1 + P0 e Pn + Pn-1",
+                "Perpendicolari al primo e ultimo lato",
+                "(P1 - P0)/n e (Pn - Pn-1)/n"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Quale espressione rappresenta il polinomio di Bernstein B_{1,3}(t) per una cubica?",
+              "options": [
+                "(1 - t)³",
+                "3t(1 - t)²",
+                "3t²(1 - t)",
+                "t³"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Perché i polinomi di Bernstein garantiscono che la curva sia contenuta nell'inviluppo convesso dei punti di controllo?",
+              "options": [
+                "Perché sono ortogonali",
+                "Perché sono non negativi in [0,1] e sommano a 1 (combinazione convessa)",
+                "Perché hanno grado 3",
+                "Perché si annullano agli estremi"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Che cosa afferma la proprietà variation diminishing?",
+              "options": [
+                "La curva ha sempre lunghezza minore del poligono di controllo",
+                "Una retta interseca la curva non più volte di quanto intersechi il poligono di controllo",
+                "Il grado diminuisce a ogni derivata",
+                "La curva non ha mai flessi"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Che cosa significa invarianza affine per una curva di Bézier?",
+              "options": [
+                "La curva non cambia se si spostano i punti interni",
+                "Trasformare la curva con una trasformazione affine equivale a trasformare i suoi punti di controllo",
+                "La curva è sempre una retta",
+                "Il parametro t è indipendente dalla scala"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è un limite fondamentale di una singola curva di Bézier di grado elevato?",
+              "options": [
+                "Non interpola gli estremi",
+                "Controllo globale: spostare un punto interno modifica l'intera curva",
+                "Non può essere derivata",
+                "Non è contenuta nel convex hull"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Su cosa si basa l'algoritmo di de Casteljau?",
+              "options": [
+                "Sulla risoluzione di sistemi lineari con matrice inversa",
+                "Su interpolazioni lineari ripetute (LERP)",
+                "Sulla trasformata di Fourier",
+                "Sul calcolo di integrali numerici"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Qual è la complessità temporale dell'algoritmo di de Casteljau per valutare un punto su una curva di grado n?",
+              "options": [
+                "O(n)",
+                "O(n log n)",
+                "O(n²)",
+                "O(2^n)"
+              ],
+              "answer": 2,
+              "explanation": "Il numero totale di LERP è n(n+1)/2, quindi O(n²). In-place richiede O(n) memoria."
+            },
+            {
+              "q": "Nella suddivisione tramite de Casteljau a t_0, dove si leggono i punti di controllo della sottocurva sinistra [0, t_0]?",
+              "options": [
+                "Sul bordo sinistro dell'albero: P_0^(0), P_0^(1), ..., P_0^(n)",
+                "Sul bordo destro dell'albero",
+                "Sulla prima riga",
+                "Solo nell'ultimo livello"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "La derivata prima C'(t) di una curva di Bézier di grado n è:",
+              "options": [
+                "Una curva di Bézier di grado n + 1",
+                "Una curva di Bézier di grado n - 1 con punti di controllo n(P_{i+1} - P_i)",
+                "Una retta",
+                "Sempre nulla agli estremi"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Date due cubiche di Bézier A(t) con P0..P3 e B(t) con Q0..Q3 su [0,1], quale condizione garantisce C1 oltre a P3 = Q0?",
+              "options": [
+                "P3 - P2 = Q1 - Q0",
+                "P2 = Q1",
+                "P0 = Q3",
+                "P3 - P0 = Q3 - Q0"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Che cosa richiede la continuità geometrica G1 tra due archi A(t) e B(t)?",
+              "options": [
+                "A'(1) = B'(0) con moduli identici",
+                "A'(1) = λ B'(0) con λ > 0 (stessa direzione e verso)",
+                "Solo A(1) = B(0)",
+                "A''(1) = B''(0)"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "Per una cubica di Bézier con t0 = 0.5, ogni passo di de Casteljau calcola:",
+              "options": [
+                "Il punto medio tra due punti consecutivi del livello precedente",
+                "La distanza euclidea tra P0 e P3",
+                "Il prodotto vettoriale dei lati",
+                "La normale alla curva"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Una curva di Bézier interpola sempre tutti i suoi punti di controllo.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "I polinomi di Bernstein soddisfano la partizione dell'unità: ∑ B_{i,n}(t) = 1.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Se tutti i punti di controllo sono allineati, anche la curva di Bézier giace sulla stessa retta (precisione lineare).",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Spostare un punto di controllo interno P_j lascia invariata la curva lontano da P_j.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "L'algoritmo di de Casteljau è considerato numericamente stabile perché combina pesi in [0,1].",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "L'implementazione in-place di de Casteljau richiede memoria O(n²).",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 1
+            },
+            {
+              "q": "La suddivisione di de Casteljau produce due nuove curve di Bézier dello stesso grado della curva iniziale.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "La continuità C1 implica G1 (con derivate non nulle), mentre G1 non implica C1.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Per un raccordo C1 tra due cubiche su [0,1], il punto di raccordo P3=Q0 è il punto medio tra P2 e Q1.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            },
+            {
+              "q": "Un criterio di piattezza permette di usare la suddivisione ripetuta di de Casteljau per il rendering adattivo.",
+              "options": [
+                "Vero",
+                "Falso"
+              ],
+              "answer": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

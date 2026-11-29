@@ -6,6 +6,10 @@
   <title>Computer Graphics Hub — Portale Universitario</title>
   <meta name="description" content="Portale accademico per la materia Computer Graphics: lezioni, slide, laboratori C++/OpenGL, versioni web interattive e progetti.">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/study.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2338bdf8'/><polygon points='50,15 85,80 15,80' fill='%230a0d14'/></svg>">
 </head>
 <body>
@@ -31,6 +35,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
           <span>Materiali & Slide</span>
           <span class="nav-badge" id="sidebarMaterialsBadge">80</span>
+        </a>
+
+        <a href="#study" class="nav-item" data-tab="study">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+          <span>Studio & Quiz</span>
+          <span class="nav-badge" style="color:var(--accent-cyan);">4 Moduli</span>
         </a>
 
         <a href="#desktop-labs" class="nav-item" data-tab="desktop-labs">
@@ -110,7 +120,11 @@
               Piattaforma universitaria integrata per la consultazione delle slide del corso, l'esplorazione dei laboratori C++/OpenGL originali, l'esecuzione di esperimenti interattivi WebGL e il monitoraggio dei progetti d'esame.
             </p>
             <div class="hero-actions">
-              <button class="topbar-btn primary" onclick="window.CGHub.switchTab('materials')">
+              <button class="topbar-btn primary" onclick="window.CGHub.switchTab('study')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                Quaderni & Quiz Esame
+              </button>
+              <button class="topbar-btn" onclick="window.CGHub.switchTab('materials')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                 Consulta Slide & Documenti
               </button>
@@ -245,6 +259,22 @@
           </div>
         </section>
 
+        <!-- 2B. STUDY & QUIZ TAB -->
+        <section id="tab-study" class="tab-pane">
+          <div class="page-header">
+            <h2>Quaderni di Studio, Domande Orali & Quiz Interattivi</h2>
+            <p>Materiale completo di preparazione per l'esame: teoria, formule, risposte sintetiche da ripetere, quiz con correzione immediata e checklist di ripasso.</p>
+          </div>
+
+          <div class="study-module-switcher" id="studyModuleSwitcher"></div>
+          <div class="study-subtoolbar" id="studySubtoolbar"></div>
+
+          <div class="study-layout">
+            <aside class="study-toc" id="studyToc"></aside>
+            <div class="study-content" id="studyContent"></div>
+          </div>
+        </section>
+
         <!-- 3. DESKTOP LABS TAB -->
         <section id="tab-desktop-labs" class="tab-pane">
           <div class="page-header">
@@ -374,5 +404,6 @@
   </div>
 
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/study.js"></script>
 </body>
 </html>

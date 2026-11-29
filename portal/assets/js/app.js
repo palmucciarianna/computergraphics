@@ -388,7 +388,7 @@
 
   function handleHashChange() {
     const hash = window.location.hash.replace('#', '');
-    const validTabs = ['overview', 'materials', 'desktop-labs', 'web-labs', 'playground', 'projects', 'about'];
+    const validTabs = ['overview', 'materials', 'study', 'desktop-labs', 'web-labs', 'playground', 'projects', 'about'];
     if (validTabs.includes(hash)) {
       switchTab(hash);
     } else {
@@ -440,6 +440,7 @@
           switchTab('materials');
         }
         renderMaterials();
+        if (window.CGStudy) window.CGStudy.onSearch(state.searchQuery);
       });
     }
 
@@ -449,6 +450,7 @@
         if (el.searchInput) el.searchInput.value = '';
         el.searchClearBtn.style.display = 'none';
         renderMaterials();
+        if (window.CGStudy) window.CGStudy.onSearch('');
       });
     }
 
