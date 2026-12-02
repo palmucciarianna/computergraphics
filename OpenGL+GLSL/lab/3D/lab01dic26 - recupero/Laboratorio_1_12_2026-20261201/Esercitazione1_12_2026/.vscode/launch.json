@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Esegui Esercitazione Geometrie",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/Esercitazione_Geometrie",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Compila CMake"
+    },
+    {
+      "name": "Esegui Esercitazione Neve",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/Esercitazione_Neve",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Compila CMake"
+    }
+  ]
+}

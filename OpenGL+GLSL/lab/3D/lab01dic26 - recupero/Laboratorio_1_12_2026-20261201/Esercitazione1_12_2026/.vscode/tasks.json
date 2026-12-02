@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Compila CMake",
+      "type": "shell",
+      "command": "export PATH=\"/opt/homebrew/bin:/opt/homebrew/sbin:$PATH\" && cmake -B build && cmake --build build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Avvia Geometrie (run.sh)",
+      "type": "shell",
+      "command": "./run.sh",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Avvia Neve (run.sh neve)",
+      "type": "shell",
+      "command": "./run.sh neve",
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}
