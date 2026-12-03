@@ -80,10 +80,13 @@ std::size_t GeneraAmbiente::creaPalazzo(
     // 2. aggiungo le parti: parti, posizione, colore e trasformazioni
     // 1 corpo
     const std::size_t corpoId = scene.addPart(palazzoId, cubeGeometry, "Corpo");
-    scene.object(palazzoId).instances[corpoId].setTRS(
+    auto& corpo = scene.object(palazzoId).instances[corpoId];
+    corpo.setTRS(
         glm::vec3(0.0f, 2.0f, 0.0f),
         glm::vec3(0.0f),
         glm::vec3(1.5f, 2.0f, 1.0f));
+    corpo.color = glm::vec3(0.75f, 0.65f, 0.53f);
+    corpo.useUniformColor = true;
     // 1 tetto
     const std::size_t tettoId = scene.addPart(palazzoId, cubeGeometry, "Tetto");
     auto& tetto = scene.object(palazzoId).instances[tettoId];

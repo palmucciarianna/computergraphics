@@ -54,3 +54,45 @@ Riferimenti: `Laboratorio_3_12_2026_Popolare_una_Scena_3D.pdf` e `Texture_Cubema
 - **Cos'è una Cubemap:** invece di campionare un'immagine 2D con `(u, v)`, `samplerCube` (`GL_TEXTURE_CUBE_MAP`) campiona un ambiente attorno alla scena usando una **direzione 3D** `d = (d_x, d_y, d_z)` che punta verso una delle **6 facce** del cubo (`px`, `nx`, `py`, `ny`, `pz`, `nz`, caricate nell'ordine `GL_TEXTURE_CUBE_MAP_POSITIVE_X + i`).
 - **Caricamento vs Attivazione:** la classe `Skybox` carica le 6 immagini PNG da `textures/skybox` già alla creazione del `Renderer`; la checkbox nella GUI non carica nulla da disco, ma attiva soltanto il disegno della skybox già pronta in GPU.
 - **Perché si toglie la traslazione dalla matrice di vista (`V_sky`):** la matrice di vista contiene rotazione `R` e traslazione `t`. Per lo skybox si mantiene solo `R` azzerando `t`: così **ruotando** la camera cambia la porzione di cielo osservata, ma **spostandosi** nella scena il cielo non si avvicina mai, simulando uno sfondo a distanza infinita.
+
+---
+
+## 7. Righe di codice utili (Script rapido)
+
+```cpp
+// --- COSTRUZIONE OGGETTO COMPOSTO (GeneraAmbiente) ---
+const std::size_t objId = scene.addObject("Oggetto");
+const std::size_t partId = scene.addPart(objId, geoId, "Parte");
+auto& part = scene.object(objId).instances[partId];
+part.setTRS(glm::vec3(x, y, z), glm::vec3(rx, ry, rz), glm::vec3(sx, sy, sz));
+part.useUniformColor = true;
+part.color = glm::vec3(r, g, b);
+
+// --- POSIZIONAMENTO GLOBALE E GRIGLIA CENTRATA ---
+for (int r = 0; r < N; ++r) {
+    for (int c = 0; c < N; ++c) {
+        const std::size_t id = GeneraAmbiente::creaOggetto(scene, geoId);
+        const float x = (c - (N - 1) / 2.0f) * passo;
+        const float z = (r - (N - 1) / 2.0f) * passo;
+        scene.object(id).setTRS(glm::vec3(x, 0.0f, z), glm::vec3(0.0f), glm::vec3(1.0f));
+    }
+}
+scene.object(stradaId).excludeFromAutoFit = true;
+
+// --- IMPORTAZIONE OBJ UNA VOLTA + DUPLICAZIONE ---
+ObjLoader::loadInto(scene, textures, "percorso/modello.obj", true);
+const std::size_t baseId = scene.objectCount() - 1;
+scene.object(baseId).visible = false;
+
+const std::size_t copyId = scene.duplicateObject(baseId);
+scene.object(copyId).visible = true;
+scene.object(copyId).setTRS(glm::vec3(x, y, z), glm::vec3(0.0f), glm::vec3(1.5f));
+
+// --- TEXTURE 2D + TILING + SKYBOX ---
+auto tex = textures.load("textures/immagine.jpg");
+part.color = glm::vec3(1.0f);
+part.material.diffuseTexture = tex;
+part.material.useTexture = true;
+part.material.uvTiling = glm::vec2(ku, kv);
+renderer.setSkyboxEnabled(gui.showCubemap());
+```

@@ -140,7 +140,7 @@ int main() {
                 const float z = (r - 3.5f) * 8.0f;
                 scene.object(id).visible = true;
                 scene.object(id).setTRS(
-                    glm::vec3(x, 0.0f, z),
+                    glm::vec3(x, 0.44f, z),
                     glm::vec3(0.0f),
                     glm::vec3(1.5f));
             }
