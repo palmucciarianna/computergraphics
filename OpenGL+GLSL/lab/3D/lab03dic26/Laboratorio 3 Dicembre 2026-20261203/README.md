@@ -81,3 +81,17 @@ cmake --build build
 
 - **Asset richiesti a runtime:** l'eseguibile va avviato dalla cartella che contiene `shaders/` e `textures/` (la build CMake li copia automaticamente anche accanto al binario in `build/` e nella root del progetto).
 - **Importazione OBJ e Texture:** su Windows è disponibile il pulsante *Sfoglia* con il selettore file nativo; su macOS e Linux puoi incollare/digitare direttamente il percorso del file `.obj` o dell'immagine `.png`/`.jpg` nei campi di testo della GUI ImGui.
+
+---
+
+## Risorse Online per Modelli OBJ e Texture
+
+- **Modelli `.obj` gratuiti:**
+  - [Poly Pizza](https://poly.pizza/) — modelli low-poly puliti e leggeri, ottimi per OpenGL
+  - [Kenney.nl](https://kenney.nl/assets) — pack gratuiti di città, auto, alberi e personaggi
+  - [The Models Resource](https://www.models-resource.com/) — personaggi Pokémon, Mario, ecc. (spesso da convertire/esportare in `.obj` con Blender)
+  - [Sketchfab](https://sketchfab.com/) — filtrando per *Downloadable* + *Free*
+- **Texture 2D e Cubemap / HDRI:**
+  - [Poly Haven](https://polyhaven.com/textures) — texture PBR e HDRI per skybox
+  - [AmbientCG](https://ambientcg.com/) — asfalto, mattoni, erba, legno
+

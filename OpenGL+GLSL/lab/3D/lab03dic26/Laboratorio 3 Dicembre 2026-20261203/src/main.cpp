@@ -86,8 +86,65 @@ int main() {
             cylinderGeometry,coneGeometry
         };
 
+        // 3.0 popolare alberi (blocco iniziale di prova commentato per evitare sovrapposizioni)
+        // per ogni albero definisco la posizione
+        // for (int i = 0; i <6 ; ++i) {
+        //     const std::size_t id = GeneraAmbiente::creaAlbero(scene, cylinderGeometry, sphereGeometry);
+        //     scene.object(id).setTRS(
+        //         glm::vec3(i * 5.0f, 0.0f, 0.0f),
+        //         glm::vec3(0.0f),
+        //         glm::vec3(1.0f));
+        // }
         
+        // 3.1 griglia 8x8 palazzi centrata nell'origine
+        for (int r = 0; r < 8; ++r) {
+            for (int c = 0; c < 8; ++c) {
+                const std::size_t id = GeneraAmbiente::creaPalazzo(scene, cubeGeometry);
+                const float x = (c - 3.5f) * 8.0f;
+                const float z = (r - 3.5f) * 8.0f;
+                scene.object(id).setTRS(
+                    glm::vec3(x, 0.0f, z),
+                    glm::vec3(0.0f),
+                    glm::vec3(1.0f));
+            }
+        }
 
+        // 3.2 alberi negli spazi interni 7x7
+        for (int r = 0; r < 7; ++r) {
+            for (int c = 0; c < 7; ++c) {
+                const std::size_t id = GeneraAmbiente::creaAlbero(
+                    scene, cylinderGeometry, sphereGeometry);
+                const float x = (c - 3.5f) * 8.0f + 4.0f;
+                const float z = (r - 3.5f) * 8.0f + 4.0f;
+                scene.object(id).setTRS(
+                    glm::vec3(x, 0.0f, z),
+                    glm::vec3(0.0f),
+                    glm::vec3(1.0f));
+            }
+        }
+
+        // 3.3 strada
+        GeneraAmbiente::creaStrada(scene, cubeGeometry, 300.0f, 300.0f);
+
+        // 3.4 Nissan
+        // carico una sola volta
+        ObjLoader::loadInto(scene, textures, "../models_extra/nissan.obj", true);
+        const std::size_t nissan = scene.objectCount() - 1;
+        scene.object(nissan).visible = false; // nascondo l'originale per averne esattamente 64
+
+        // 64 copie in griglia sfalsate di +4 su X rispetto ai palazzi
+        for (int r = 0; r < 8; ++r) {
+            for (int c = 0; c < 8; ++c) {
+                const std::size_t id = scene.duplicateObject(nissan);
+                const float x = (c - 3.5f) * 8.0f + 4.0f;
+                const float z = (r - 3.5f) * 8.0f;
+                scene.object(id).visible = true;
+                scene.object(id).setTRS(
+                    glm::vec3(x, 0.0f, z),
+                    glm::vec3(0.0f),
+                    glm::vec3(1.5f));
+            }
+        }
 
         // 4. CAMERA E ILLUMINAZIONE.
         camera.position = glm::vec3(12.0f, 8.0f, 19.0f);
