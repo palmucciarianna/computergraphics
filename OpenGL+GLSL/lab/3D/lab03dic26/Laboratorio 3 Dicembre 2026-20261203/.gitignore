@@ -1,0 +1,6 @@
+build/
+PopolareScena3D
+PopolareScena3D.exe
+imgui.ini
+.DS_Store
+*.user
