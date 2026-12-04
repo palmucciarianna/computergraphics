@@ -30,6 +30,20 @@ void main() {
     vUV = aTexCoord;
     vWorldPosition = world.xyz;
 
-   
+    mat3 normalMatrix = transpose(inverse(mat3(uModel)));
+    vec3 N = normalize(normalMatrix * aNormal);
+    vNormal = N;
+
+    vec3 L = normalize(uLightPosition - world.xyz);
+    vec3 V = normalize(uCameraPosition - world.xyz);
+    vec3 R = reflect(-L, N);
+
+    float lambert = max(dot(N, L), 0.0);
+    float specular = (lambert > 0.0)
+        ? pow(max(dot(R, V), 0.0), max(uShininess, 1.0))
+        : 0.0;
+
+    vGouraudDiffuse = 0.18 + 0.82 * lambert;
+    vGouraudSpecular = 0.40 * uSpecularColor * specular;
     vGouraudColor = (uUseUniformColor != 0) ? uObjectColor : aColor.rgb;
 }

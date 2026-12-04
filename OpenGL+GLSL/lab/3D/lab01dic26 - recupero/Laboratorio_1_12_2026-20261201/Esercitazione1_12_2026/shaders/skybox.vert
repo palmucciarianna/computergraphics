@@ -7,5 +7,6 @@ void main()
 {
     vDirection = aPosition;
     vec4 clip = uProjection * uViewRotation * vec4(aPosition, 1.0);
-    gl_Position = clip.xyww; // Profondita' massima: lo skybox resta dietro le mesh.
+    gl_Position = clip.xyww; // profondita' massima
+    // così lo skybox resta sempre dietro le mesh, tutta la scena
 }

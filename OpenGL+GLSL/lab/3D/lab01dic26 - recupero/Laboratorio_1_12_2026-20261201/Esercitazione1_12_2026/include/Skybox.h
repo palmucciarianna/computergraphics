@@ -45,15 +45,25 @@ public:
         stbi_set_flip_vertically_on_load(0);
         for (unsigned i = 0; i < 6; ++i) {
             const std::string path = directory + "/" + names[i];
-            // TODO T03a - CUBEMAP: CARICAMENTO DELLE SEI FACCE.
             // Usare stbi_load(path.c_str(), &w, &h, &components, 3).
             // Se il caricamento riesce, inviare i pixel con glTexImage2D
             // al target GL_TEXTURE_CUBE_MAP_POSITIVE_X + i e poi liberarli.
             // In caso di errore mantenere il colore di riserva.
             // Per ora ogni faccia e' blu: la cubemap OpenGL e' completa.
-            const unsigned char fallback[3] = {75, 122, 180};
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0,
-                         GL_RGB8, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, fallback);
+            // const unsigned char fallback[3] = {75, 122, 180};
+            // glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0,
+            //              GL_RGB8, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, fallback);
+            int w = 0, h = 0, components = 0;
+            unsigned char* pixels = stbi_load(path.c_str(), &w, &h, &components, 3);
+            if (pixels) {
+                glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0,
+                             GL_RGB8, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, pixels);
+                stbi_image_free(pixels);
+            } else {
+                const unsigned char fallback[3] = {75, 122, 180};
+                glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0,
+                             GL_RGB8, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, fallback);
+            }
         }
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -96,6 +106,7 @@ public:
         glDisable(GL_BLEND);
         shader_.use();
         // Si elimina la traslazione: il cielo rimane a distanza infinita.
+        // il cielo ruota quando giri la camera, ma non si avvicina mai quando trasli
         shader_.setMatrix("uViewRotation", glm::mat4(glm::mat3(view)));
         shader_.setMatrix("uProjection", projection);
         shader_.setInt("uSkybox", 1);
