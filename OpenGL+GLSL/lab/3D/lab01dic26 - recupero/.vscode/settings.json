@@ -1,0 +1,7 @@
+{
+    "cmake.sourceDirectory": "/Users/ariannapalmucci/Desktop/AScelta/Computer Graphics/computergraphics/OpenGL+GLSL/lab/3D/lab01dic26 - recupero/Laboratorio_1_12_2026-20261201/Esercitazione1_12_2026",
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/Laboratorio_1_12_2026-20261201/Esercitazione1_12_2026/build/compile_commands.json",
+    "clangd.arguments": [
+        "--compile-commands-dir=${workspaceFolder}/Laboratorio_1_12_2026-20261201/Esercitazione1_12_2026/build"
+    ]
+}
