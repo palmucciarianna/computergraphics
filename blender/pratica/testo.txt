@@ -1,0 +1,5 @@
+Bezier - chiudere la curva
+
+- seleziona tutti i punti + option C
+- seleziona tutti i punti + click esterno + toggle cyclic
+- seleziona punto iniziale control punto finale + F
