@@ -1,0 +1,102 @@
+ISTRUZIONI PER L'ESERCITAZIONE DI COMPUTER GRAPHICS
+
+
+ATTENZIONE: per eseguire correttamente il progetto OpenGL, nella cartella del progetto devono essere presenti anche le cartelle "models" e "textures".
+
+Queste cartelle sono disponibili nel materiale didattico dell'esercitazione del 1 dicembre 2026.
+
+Prima di avviare il programma:
+1. Scaricare dal materiale dell'esercitazione del 1 dicembre 2026 le cartelle "models" e "textures".
+2. Copiarle nella cartella del progetto, mantenendo invariati i nomi delle cartelle e la struttura dei file al loro interno.
+3. Verificare che il programma venga eseguito dalla directory di lavoro corretta, affinche' i percorsi relativi ai file siano risolti correttamente.
+
+Esempio di struttura:
+
+CartellaDelProgetto/
+|-- models/
+|   `-- ... file dei modelli 3D ...
+|-- textures/
+|   `-- ... file delle texture ...
+|-- shaders/
+|   `-- ... file degli shader ...
+|-- ... file del progetto Visual Studio ...
+
+Se le cartelle mancano o sono collocate nella posizione sbagliata, il programma potrebbe non riuscire a caricare i modelli 3D e le relative texture.
+
+Nota: la cartella da utilizzare e' quella rispetto alla quale il programma cerca i percorsi relativi (ad esempio "models/nissan.obj"). Se necessario, controllare la directory di lavoro nelle proprieta' di debug di Visual Studio.
+
+============================================================
+RISORSE GRATUITE PER PERSONALIZZARE LA SCENA 3D
+============================================================
+
+Gli studenti possono aggiungere alla scena nuovi modelli 3D, texture e
+skybox scaricati da siti che mettono a disposizione risorse gratuite.
+
+A) MODELLI 3D (PREFERIBILMENTE IN FORMATO OBJ)
+
+- Sketchfab - modelli 3D scaricabili:
+  https://sketchfab.com/features/free-3d-models
+  Cercare modelli gratuiti e scaricabili; verificare la licenza e
+  scegliere OBJ quando disponibile.
+
+- Quaternius - modelli 3D per ambienti e videogiochi:
+  https://quaternius.com/
+  Numerosi pacchetti comprendono modelli OBJ. Verificare la licenza
+  applicabile al pacchetto: non tutti i contenuti hanno necessariamente
+  le medesime condizioni di redistribuzione.
+
+- Poly Haven - modelli 3D:
+  https://polyhaven.com/models
+  Risorse CC0; se il modello non e' disponibile come OBJ, puo' essere
+  necessario convertirlo, ad esempio usando Blender.
+
+B) TEXTURE PER EDIFICI, TERRENO, ASFALTO E OGGETTI
+
+- ambientCG:
+  https://ambientcg.com/
+  Texture e materiali gratuiti CC0, ad esempio asfalto, mattoni,
+  legno, cemento e pavimentazioni. Per una semplice texture diffusa
+  utilizzare l'immagine Color/BaseColor quando presente.
+
+- Poly Haven - texture:
+  https://polyhaven.com/textures
+  Texture e materiali CC0. I pacchetti PBR possono contenere mappe
+  aggiuntive, che il progetto potrebbe non utilizzare automaticamente.
+
+C) SKYBOX E CUBEMAP
+
+- Humus - raccolta di texture e cubemap:
+  https://www.humus.name/index.php?page=Textures
+  Verificare formato, disposizione e condizioni d'uso.
+
+- Poly Haven - panorami HDRI:
+  https://polyhaven.com/hdris
+  Panorami gratuiti CC0. ATTENZIONE: molti file sono panorami
+  equirettangolari, non sei immagini gia' pronte. Per utilizzarli
+  con una cubemap a sei facce e' necessaria una conversione.
+
+- OpenGameArt - risorse grafiche per giochi:
+  https://opengameart.org/
+  Cercare "skybox" o "cubemap" e controllare la licenza del pacchetto.
+
+Nel progetto la cubemap usa sei direzioni:
+  px = +X, nx = -X, py = +Y, ny = -Y, pz = +Z, nz = -Z.
+L'ordine dei file e il loro orientamento devono essere compatibili
+con quanto richiesto dalla classe Skybox.
+
+D) COME INSERIRE LE RISORSE NEL PROGETTO
+
+1. Per i modelli 3D, preferire file .obj e conservare insieme gli
+   eventuali file .mtl e le immagini richiamate dai materiali.
+2. Copiare i modelli nella cartella "models" e le relative immagini
+   nella posizione attesa dai file MTL o dal codice.
+3. Copiare le nuove texture nella cartella "textures".
+4. Caricare il nuovo OBJ con ObjLoader o associare la texture al
+   Material di una Instance seguendo gli esempi dell'esercitazione.
+5. Per la skybox, preparare le sei immagini nel formato richiesto
+   dalla classe Skybox e verificare i percorsi effettivamente usati.
+6. Se un modello e' disponibile solo in FBX, glTF o Blend, usare
+   Blender per esportarlo in OBJ, quando appropriato.
+7. Verificare scala, orientamento, posizione, coordinate UV e
+   presenza delle texture dopo l'importazione.
+
